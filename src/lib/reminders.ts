@@ -5,6 +5,7 @@ export type ReminderInput = {
   exits: { id: string; placement_id: string; last_working_date: string }[]
   cases: { id: string; code: string; deadline: string }[]
   kyc: { id: string; candidate_id: string; created: string }[]
+  invoices: { id: string; number: string; due_date: string; outstanding: number }[]
 }
 export type Reminder = { kind: string; title: string; href: string; due: string; overdue: boolean }
 
@@ -28,5 +29,6 @@ export function remindersFor(input: ReminderInput, today: string): Reminder[] {
   for (const e of input.exits) add('exit_approval', 'Approve or reject a recorded exit', `/placements/${e.placement_id}`, e.last_working_date, false)
   for (const c of input.cases) if (c.deadline <= addDays(today, 7)) add('replacement_deadline', `Replacement ${c.code} is due`, `/replacements/${c.id}`, c.deadline)
   for (const k of input.kyc) add('kyc', 'A KYC document is waiting to be verified', `/candidates/${k.candidate_id}`, k.created, false)
+  for (const i of input.invoices) if (i.outstanding > 0 && i.due_date <= addDays(today, 7)) add('invoice_due', i.due_date < today ? `Payment for ${i.number} is overdue` : `Payment for ${i.number} is due`, `/invoices/${i.id}`, i.due_date)
   return out.sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.due.localeCompare(b.due))
 }

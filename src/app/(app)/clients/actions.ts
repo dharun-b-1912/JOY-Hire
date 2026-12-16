@@ -16,6 +16,7 @@ const details = (f: FormData) => ({
   gstin: text(f, 'gstin'),
   registration_no: text(f, 'registration_no'),
   registered_address: text(f, 'registered_address'),
+  invoice_on: f.get('invoice_on') === 'completion' ? 'completion' : 'joining',
 })
 
 export async function createClientCompany(_: Result, f: FormData): Promise<Result> {

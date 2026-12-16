@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { remindersFor, type ReminderInput } from '@/lib/reminders'
 
 const today = '2026-12-16'
-const empty: ReminderInput = { placements: [], exits: [], cases: [], kyc: [] }
+const empty: ReminderInput = { placements: [], exits: [], cases: [], kyc: [], invoices: [] }
 const live = (end: string, over: Partial<ReminderInput['placements'][number]> = {}) => ({
   id: 'p', employee_name: 'Asha', status: 'live', joining_date: '2026-10-01', end_date: end as string | null,
   follow_ups: [1, 3, 7, 15, 30, 45, 60, 75, 85, 90].map((day) => ({ day, outcome: 'working', risk: 'low', at: '2026-12-01' })), ...over,
@@ -56,4 +56,15 @@ test('exits and KYC waiting', () => {
 test('overdue comes first', () => {
   const out = remindersFor({ ...empty, cases: [{ id: 'a', code: 'REP-1', deadline: '2026-12-20' }, { id: 'b', code: 'REP-2', deadline: '2026-12-10' }] }, today)
   expect(out.map((r) => [r.href, r.overdue])).toEqual([['/replacements/b', true], ['/replacements/a', false]])
+})
+
+test.each([
+  ["2026-12-23", 100, ["invoice_due"], false],
+  ["2026-12-24", 100, [], false],
+  ["2026-12-15", 100, ["invoice_due"], true],
+  ["2026-12-15", 0, [], false],
+])("invoice due %s with %s owed", (due_date, outstanding, expected, overdue) => {
+  const out = remindersFor({ ...empty, invoices: [{ id: "i", number: "JOY/26-27/0001", due_date, outstanding }] }, today)
+  expect(out.map((r) => r.kind)).toEqual(expected)
+  if (out.length) expect(out[0].overdue).toBe(overdue)
 })

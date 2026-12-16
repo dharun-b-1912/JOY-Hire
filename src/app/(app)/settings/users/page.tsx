@@ -16,7 +16,7 @@ export default async function UsersPage() {
     <div className="max-w-xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Users</h1>
-        <Link className="text-sm text-primary underline" href="/settings/audit">Audit log</Link>
+        <span className="flex gap-4"><Link className="text-sm text-primary underline" href="/settings/billing">Billing details</Link><Link className="text-sm text-primary underline" href="/settings/audit">Audit log</Link></span>
       </div>
       <InviteUserForm clients={clients.data} />
       {users.data.map((u) => <UserRow key={`${u.id}-${u.role}-${u.client_id}-${u.is_active}`} user={u} clients={clients.data} />)}

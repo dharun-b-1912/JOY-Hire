@@ -5,8 +5,15 @@ import { createClient } from '@/lib/supabase/server'
 
 /** The signed-in user's reminders. Which rows they cover is decided by row-level security. */
 export async function loadReminders(role: AppRole): Promise<Reminder[]> {
-  if (role === 'accounts' || role === 'client_hr') return []
+  if (role === 'client_hr') return []
   const db = await createClient()
+  let invoices: ReminderInput['invoices'] = []
+  if (role === 'super_admin' || role === 'management' || role === 'accounts') {
+    const { data, error } = await db.from('invoice_balances').select('id, number, due_date, outstanding').gt('outstanding', 0)
+    if (error) throw new Error(error.message)
+    invoices = data as ReminderInput['invoices']
+  }
+  if (role === 'accounts') return remindersFor({ placements: [], exits: [], cases: [], kyc: [], invoices }, today())
   const approvals = role !== 'recruiter'
   const [placements, exits, cases, kyc] = await Promise.all([
     db.from('placements').select('id, employee_name, status, joining_date, end_date, follow_ups(day, outcome, risk, at)')
@@ -18,6 +25,7 @@ export async function loadReminders(role: AppRole): Promise<Reminder[]> {
   ])
   for (const r of [placements, exits, cases, kyc]) if (r?.error) throw new Error(r.error.message)
   return remindersFor({
+    invoices,
     placements: placements.data!,
     exits: exits?.data ?? [],
     cases: cases.data!,

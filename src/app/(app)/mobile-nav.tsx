@@ -7,7 +7,7 @@ export function MobileNav({ sections, name, children }: { sections: ReturnType<t
   const [open, setOpen] = useState(false)
   const first = sections.flatMap((s) => s.items).slice(0, 4)
   return (
-    <div className="md:hidden">
+    <div className="md:hidden print:hidden">
       {open && (
         <div id="mobile-menu" className="fixed inset-x-0 bottom-16 top-0 z-10 overflow-y-auto bg-sidebar p-4 text-sidebar-foreground">
           <p className="mb-4 font-medium">{name}</p>

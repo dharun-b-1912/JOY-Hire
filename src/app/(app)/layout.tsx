@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const sections = navFor(profile.role)
   return (
     <div className="min-h-svh md:flex">
-      <aside className="hidden w-64 shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground md:flex print:!hidden">
         <p className="mb-6 px-3 text-sm font-semibold tracking-widest">JOY HIRE</p>
         <nav className="flex-1 space-y-5 overflow-y-auto">
           {sections.map((s) => (
