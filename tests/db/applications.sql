@@ -12,8 +12,8 @@ begin
   insert into public.clients (name) values ('One') returning id into cl;
   insert into public.vacancies (client_id, department, designation, headcount, recruiter_id) values (cl, 'P', 'Operator', 3, ra) returning id into va;
   insert into public.vacancies (client_id, department, designation, headcount, recruiter_id) values (cl, 'P', 'Helper', 1, rb) returning id into vb;
-  insert into public.candidates (full_name, mobile) values ('One', '6000000001') returning id into c;
-  insert into public.candidates (full_name, mobile) values ('Two', '6000000002') returning id into c2;
+  insert into public.candidates (full_name, mobile) values ('One', '6999999901') returning id into c;
+  insert into public.candidates (full_name, mobile) values ('Two', '6999999902') returning id into c2;
   insert into public.applications (candidate_id, vacancy_id) values (c, vb) returning id into ab;
 
   perform set_config('request.jwt.claims', json_build_object('sub', ra, 'role', 'authenticated')::text, true);

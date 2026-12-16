@@ -7,8 +7,8 @@ declare
 begin
   insert into auth.users (id, email) values (u, 'u@test.invalid');
   insert into public.profiles (id, full_name, role) values (u, 'U', 'recruiter');
-  insert into public.candidates (full_name, mobile, consent_at, consent_purpose) values ('Yes', '6000000001', now(), 'test') returning id into c;
-  insert into public.candidates (full_name, mobile) values ('No', '6000000002') returning id into nc;
+  insert into public.candidates (full_name, mobile, consent_at, consent_purpose) values ('Yes', '6999999901', now(), 'test') returning id into c;
+  insert into public.candidates (full_name, mobile) values ('No', '6999999902') returning id into nc;
   p := c::text || '/' || gen_random_uuid();
   insert into storage.objects (bucket_id, name) values ('kyc', p);
 

@@ -9,7 +9,7 @@ begin
   insert into auth.users (id, email) values (u, 'u@test.invalid'), (other, 'o@test.invalid');
   insert into public.profiles (id, full_name, role) values (u, 'U', 'recruiter'), (other, 'O', 'recruiter');
   insert into public.clients (name) values ('One') returning id into cl;
-  insert into public.candidates (full_name, mobile, recruiter_id) values ('Someone Else''s', '6000000001', other) returning id into c;
+  insert into public.candidates (full_name, mobile, recruiter_id) values ('Someone Else''s', '6999999901', other) returning id into c;
 
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
   set local role authenticated;
@@ -19,12 +19,12 @@ begin
     failed := failed || 'candidate code was not generated'::text;
   end if;
   begin
-    insert into public.candidates (full_name, mobile) values ('Duplicate', '6000000001');
+    insert into public.candidates (full_name, mobile) values ('Duplicate', '6999999901');
     failed := failed || 'the same mobile was registered twice'::text;
   exception when unique_violation then null;
   end;
   begin
-    insert into public.candidates (full_name, mobile) values ('Unnormalised', '+91 60000 00002');
+    insert into public.candidates (full_name, mobile) values ('Unnormalised', '+91 69999 99902');
     failed := failed || 'an unnormalised mobile was stored'::text;
   exception when check_violation then null;
   end;
