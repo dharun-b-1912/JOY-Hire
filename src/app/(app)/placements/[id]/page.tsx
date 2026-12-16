@@ -2,10 +2,11 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ActionForm } from '@/components/action-form'
 import { requireRole } from '@/lib/auth'
-import { card, input, label } from '@/lib/form'
+import { card, input, label, today } from '@/lib/form'
+import { retentionState } from '@/lib/retention'
 import { inr } from '@/lib/money'
 import { createClient } from '@/lib/supabase/server'
-import { decideJoining } from '../actions'
+import { confirmCompletion, decideJoining } from '../actions'
 import { statusLabels } from '../labels'
 
 type Placement = {
@@ -21,14 +22,16 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
   const { id } = await params
   const db = await createClient()
-  const [placement, fees] = await Promise.all([
+  const [placement, fees, evidence] = await Promise.all([
     db.from('placements').select('*, clients(name), vacancies(code, designation, department)').eq('id', id).maybeSingle<Placement>(),
     db.from('placement_fees').select('annual_ctc, fee_percent, fee, agreement_version').eq('placement_id', id).maybeSingle<Fees>(),
+    db.from('placement_evidence').select('id, at').eq('placement_id', id).order('at').returns<{ id: string; at: string }[]>(),
   ])
   const p = placement.data
   if (!p) notFound()
   if (fees.error) throw new Error(fees.error.message)
   const f = fees.data
+  const state = p.status === 'live' ? retentionState(p, today()) : null
   const approver = me.role === 'super_admin' || me.role === 'hr_manager'
   const rows: [string, string | null][] = [
     ['Status', statusLabels[p.status]],
@@ -37,6 +40,7 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
     ['Employee code', p.employee_code],
     ['Joining date (Day 1)', p.joining_date],
     ['Retention period', p.retention_days ? `${p.retention_days} days, ending ${p.end_date}` : null],
+    ['Today', state && state.label !== 'confirmation_pending' ? `Day ${state.day}, ${state.remaining} days left` : null],
     ['Last working day', p.last_working_date],
     ['Annual CTC', f ? inr(f.annual_ctc) : null],
     ['Consulting fee', f?.fee != null ? `${inr(f.fee)} at ${f.fee_percent}% (terms v${f.agreement_version})` : null],
@@ -65,6 +69,23 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
           </ActionForm>
         </section>
       ) : <p className="text-sm text-muted-foreground">An HR Manager needs to approve this joining.</p>)}
+      {(evidence.data ?? []).length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Client confirmation</h2>
+          {evidence.data!.map((e) => (
+            <a key={e.id} className="flex min-h-11 items-center text-sm text-primary underline" href={`/placements/evidence/${e.id}`} target="_blank" rel="noopener">
+              File added {new Date(e.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}
+            </a>
+          ))}
+        </section>
+      )}
+      {state?.label === 'confirmation_pending' && (approver ? (
+        <ActionForm action={confirmCompletion.bind(null, p.id)} submit="Confirm completion" className={`${card} space-y-3`}>
+          <p className="text-sm">The retention period ended on {p.end_date}. Confirm only if the client says the person completed that day. This secures the fee.</p>
+          <label className={label}>Client’s email or letter (PDF, JPG or PNG)<input className={`${input} py-2`} name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required /></label>
+          <label className={label}>Note (optional)<input className={input} name="remarks" /></label>
+        </ActionForm>
+      ) : <p className="text-sm text-muted-foreground">The retention period is over. An HR Manager needs to confirm completion with the client.</p>)}
     </div>
   )
 }

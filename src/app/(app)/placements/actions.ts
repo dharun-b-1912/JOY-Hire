@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { requireRole } from '@/lib/auth'
 import { friendly, text, type Result } from '@/lib/form'
 import { createClient } from '@/lib/supabase/server'
+import { saveEvidence } from './evidence'
 import { placementErrors } from './labels'
 
 const explain = (error: { code?: string; message: string }) => ({ error: placementErrors[error.message] ?? friendly(error) })
@@ -25,6 +26,17 @@ export async function decideJoining(id: string, approve: boolean, _: Result, f: 
   await requireRole('super_admin', 'hr_manager')
   const db = await createClient()
   const { error } = await db.rpc('decide_joining', { p_placement: id, p_approve: approve, p_remarks: text(f, 'remarks') })
+  if (error) return explain(error)
+  revalidatePath('/', 'layout')
+  return null
+}
+
+export async function confirmCompletion(id: string, _: Result, f: FormData): Promise<Result> {
+  await requireRole('super_admin', 'hr_manager')
+  const db = await createClient()
+  const evidence = await saveEvidence(db, id, f)
+  if ('error' in evidence) return evidence
+  const { error } = await db.rpc('confirm_completion', { p_placement: id, p_evidence: evidence.id, p_remarks: text(f, 'remarks') })
   if (error) return explain(error)
   revalidatePath('/', 'layout')
   return null
