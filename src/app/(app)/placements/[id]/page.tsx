@@ -48,7 +48,7 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
     ['Last working day', p.last_working_date],
     ['Annual CTC', f ? inr(f.annual_ctc) : null],
     ['Consulting fee', f?.fee != null ? `${inr(f.fee)} at ${f.fee_percent}% (terms v${f.agreement_version})` : null],
-    [p.status === 'rejected' ? 'Why it was rejected' : 'Approval note', p.decision_remarks],
+    [p.status === 'rejected' ? 'Why it was rejected' : 'Note', p.decision_remarks],
   ]
   return (
     <div className="max-w-xl space-y-6">
