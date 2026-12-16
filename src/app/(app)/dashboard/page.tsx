@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { requireProfile, requireRole } from '@/lib/auth'
 import { card, input, label, today } from '@/lib/form'
 import { inr } from '@/lib/money'
+import { loadReminders } from '../notifications/load'
 import { createClient } from '@/lib/supabase/server'
 
 type Counts = { pending: number; live: number; completed: number; left_early: number; open_vacancies: number; open_replacements: number; overdue_replacements: number }
@@ -27,11 +28,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (client) endingQuery = endingQuery.eq('client_id', client)
   if (from) endingQuery = endingQuery.gte('joining_date', from)
   if (to) endingQuery = endingQuery.lte('joining_date', to)
-  const [counts, totals, ending, clients] = await Promise.all([
+  const [counts, totals, ending, clients, reminders] = await Promise.all([
     db.rpc('dashboard_summary', { p_from: from, p_to: to, p_client: client }).single<Counts>(),
     money ? db.rpc('revenue_summary', { p_from: from, p_to: to, p_client: client }).single<Totals>() : null,
     endingQuery.returns<Ending[]>(),
     db.from('clients').select('id, name').order('name'),
+    loadReminders(me.role),
   ])
   for (const r of [counts, totals, ending, clients]) if (r?.error) throw new Error(r.error.message)
   const c = counts.data!
@@ -49,6 +51,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="max-w-4xl space-y-6">
       <h1 className="text-2xl font-semibold">Dashboard</h1>
+      {reminders.length > 0 && (
+        <Link href="/notifications" className={`${card} flex min-h-11 items-center justify-between !p-3 text-sm hover:bg-muted/50`}>
+          <span className="font-medium">{reminders.length === 1 ? '1 thing needs' : `${reminders.length} things need`} your attention</span>
+          <span className="text-primary underline">See them</span>
+        </Link>
+      )}
       <form className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
         <label className={label}>Joined from<input className={input} type="date" name="from" defaultValue={from ?? ''} /></label>
         <label className={label}>Joined to<input className={input} type="date" name="to" defaultValue={to ?? ''} /></label>

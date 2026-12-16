@@ -1,0 +1,26 @@
+import type { AppRole } from '@/lib/roles'
+import { today } from '@/lib/form'
+import { remindersFor, type Reminder, type ReminderInput } from '@/lib/reminders'
+import { createClient } from '@/lib/supabase/server'
+
+/** The signed-in user's reminders. Which rows they cover is decided by row-level security. */
+export async function loadReminders(role: AppRole): Promise<Reminder[]> {
+  if (role === 'accounts' || role === 'client_hr') return []
+  const db = await createClient()
+  const approvals = role !== 'recruiter'
+  const [placements, exits, cases, kyc] = await Promise.all([
+    db.from('placements').select('id, employee_name, status, joining_date, end_date, follow_ups(day, outcome, risk, at)')
+      .in('status', approvals ? ['live', 'pending_approval'] : ['live']).returns<ReminderInput['placements']>(),
+    approvals ? db.from('placement_exits').select('id, placement_id, last_working_date').eq('status', 'pending') : null,
+    db.from('replacement_cases').select('id, code, deadline').eq('status', 'open'),
+    role === 'super_admin' || role === 'hr_manager'
+      ? db.from('kyc_documents').select('id, candidate_id, created_at').in('status', ['pending', 'submitted', 'under_verification']) : null,
+  ])
+  for (const r of [placements, exits, cases, kyc]) if (r?.error) throw new Error(r.error.message)
+  return remindersFor({
+    placements: placements.data!,
+    exits: exits?.data ?? [],
+    cases: cases.data!,
+    kyc: (kyc?.data ?? []).map((k) => ({ id: k.id, candidate_id: k.candidate_id, created: k.created_at.slice(0, 10) })),
+  }, today())
+}
