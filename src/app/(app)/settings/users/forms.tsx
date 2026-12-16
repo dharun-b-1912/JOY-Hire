@@ -2,7 +2,7 @@
 import { useActionState, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { roleLabels, type AppRole } from '@/lib/roles'
-import { inviteUser, updateUser } from './actions'
+import { createResetLink, inviteUser, updateUser, type FormResult } from './actions'
 
 type Client = { id: string; name: string }
 type User = { id: string; full_name: string; role: AppRole; client_id: string | null; is_active: boolean }
@@ -52,6 +52,7 @@ export function InviteUserForm({ clients }: { clients: Client[] }) {
 
 export function UserRow({ user, clients }: { user: User; clients: Client[] }) {
   const [result, action, pending] = useActionState(updateUser, null)
+  const [reset, setReset] = useState<FormResult>(null)
   return (
     <form action={action} className="space-y-3 rounded-xl border p-4">
       <input type="hidden" name="id" value={user.id} />
@@ -62,7 +63,17 @@ export function UserRow({ user, clients }: { user: User; clients: Client[] }) {
         Can sign in and see data
       </label>
       {result?.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
-      <Button variant="outline" className="h-11" disabled={pending}>{pending ? 'Saving…' : 'Save'}</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" className="h-11" disabled={pending}>{pending ? 'Saving…' : 'Save'}</Button>
+        <Button type="button" variant="ghost" className="h-11" onClick={async () => setReset(await createResetLink(user.id))}>Create password reset link</Button>
+      </div>
+      {reset?.error && <p role="alert" className="text-sm text-destructive">{reset.error}</p>}
+      {reset?.link && (
+        <div className="space-y-1 rounded-lg bg-emerald-50 p-3 text-sm">
+          <p>Send this link to them. It works once and expires.</p>
+          <p className="break-all font-mono text-xs">{reset.link}</p>
+        </div>
+      )}
     </form>
   )
 }

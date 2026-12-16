@@ -20,7 +20,9 @@ export async function signOut() {
 }
 
 export async function setPasswordFromInvite(_: string | null, form: FormData) {
-  const result = await acceptInvite(String(form.get('token_hash')), String(form.get('password')))
+  if (form.get('password') !== form.get('confirm')) return 'The two passwords do not match.'
+  const type = form.get('type') === 'recovery' ? 'recovery' : 'invite'
+  const result = await acceptInvite(String(form.get('token_hash')), String(form.get('password')), type)
   if (!result.ok) {
     if (result.retry) redirect('/set-password')
     return result.message
@@ -31,6 +33,7 @@ export async function setPasswordFromInvite(_: string | null, form: FormData) {
 export async function setPassword(_: string | null, form: FormData) {
   const password = String(form.get('password'))
   if (password.length < 10) return 'Use a password of at least 10 characters.'
+  if (password !== form.get('confirm')) return 'The two passwords do not match.'
   const { auth } = await createClient()
   const { error } = await auth.updateUser({ password })
   if (error) return 'That password was not accepted. Try a different, stronger one.'

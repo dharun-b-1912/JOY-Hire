@@ -49,3 +49,15 @@ export async function updateUser(_: FormResult, form: FormData): Promise<FormRes
   revalidatePath('/settings/users')
   return null
 }
+
+export async function createResetLink(userId: string): Promise<FormResult> {
+  await requireRole('super_admin')
+  const supabase = await createClient()
+  const { data, error } = await supabase.functions.invoke('reset-link', { body: { userId } })
+  if (error) {
+    const detail = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null
+    return { error: detail?.error ?? 'The reset link could not be created. Try again.' }
+  }
+  const h = await headers()
+  return { link: `${h.get('origin')}/invite?type=recovery&token_hash=${encodeURIComponent(data.tokenHash)}` }
+}

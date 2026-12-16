@@ -13,6 +13,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
       )}
       <LoginForm />
+      <p className="mt-4 text-center text-sm text-muted-foreground">Forgot your password? Ask your admin for a reset link.</p>
     </>
   )
 }
