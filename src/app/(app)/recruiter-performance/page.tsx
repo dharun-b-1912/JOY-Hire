@@ -1,0 +1,46 @@
+import { Button } from '@/components/ui/button'
+import { requireRole } from '@/lib/auth'
+import { card, input, label } from '@/lib/form'
+import { inr } from '@/lib/money'
+import { createClient } from '@/lib/supabase/server'
+
+type Row = {
+  recruiter_id: string; name: string; joinings: number; live: number; completed: number; left_early: number
+  retention_percent: number | null; secured: number; reversed: number; net: number
+}
+
+const date = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && !Number.isNaN(Date.parse(v!)) ? v! : null)
+
+export default async function RecruiterPerformancePage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  await requireRole('super_admin', 'management', 'hr_manager')
+  const q = await searchParams
+  const from = date(q.from), to = date(q.to)
+  const db = await createClient()
+  const { data, error } = await db.rpc('recruiter_performance', { p_from: from, p_to: to })
+  if (error) throw new Error(error.message)
+  const rows = data as Row[]
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Recruiter performance</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Approved placements by joining date. Free replacements are not counted. Retention % counts only people who have either completed or left early.</p>
+      </div>
+      <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <label className={label}>Joined from<input className={input} type="date" name="from" defaultValue={from ?? ''} /></label>
+        <label className={label}>Joined up to<input className={input} type="date" name="to" defaultValue={to ?? ''} /></label>
+        <Button variant="outline" className="h-11">Filter</Button>
+      </form>
+      {rows.length === 0 && <p className="text-sm text-muted-foreground">No approved placements for these dates.</p>}
+      {rows.map((r) => (
+        <section key={r.recruiter_id} className={`${card} space-y-3`}>
+          <h2 className="flex justify-between gap-4 font-semibold">{r.name}<span className="font-normal">{r.retention_percent === null ? 'No result yet' : `${r.retention_percent}% retained`}</span></h2>
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            {([['Joinings', r.joinings], ['Under guarantee', r.live], ['Completed', r.completed], ['Left early', r.left_early], ['Secured', inr(r.secured)], ['Reversed', inr(r.reversed)], ['Net fees', inr(r.net)]] as const).map(([k, v]) => (
+              <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-0.5 font-medium tabular-nums">{v}</dd></div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  )
+}

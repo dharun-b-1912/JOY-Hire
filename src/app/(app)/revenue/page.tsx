@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server'
 import { statusLabels } from '../placements/labels'
 
 type Row = { id: string; code: string; employee_name: string; status: string; joining_date: string; clients: { name: string } | null }
-type Totals = { gross: number; under_guarantee: number; secured: number; reversed: number; net: number }
+type Totals = { gross: number; under_guarantee: number; secured: number; reversed: number; recovered: number; net: number }
 
 export default async function RevenuePage({ searchParams }: { searchParams: Promise<{ month?: string; client?: string }> }) {
   await requireRole('super_admin', 'management', 'accounts')
@@ -22,7 +22,7 @@ export default async function RevenuePage({ searchParams }: { searchParams: Prom
   }
   const db = await createClient()
   let list = db.from('placements').select('id, code, employee_name, status, joining_date, clients(name)')
-    .in('status', ['live', 'completed', 'left_early']).order('joining_date', { ascending: false })
+    .in('status', ['live', 'completed', 'left_early']).eq('attempt', 0).order('joining_date', { ascending: false })
   if (from && to) list = list.gte('joining_date', from).lte('joining_date', to)
   if (client) list = list.eq('client_id', client)
   const [totals, placements, clients] = await Promise.all([
@@ -33,7 +33,7 @@ export default async function RevenuePage({ searchParams }: { searchParams: Prom
   for (const r of [totals, placements, clients]) if (r.error) throw new Error(r.error.message)
   const t = totals.data!
   const tiles = [
-    ['Gross fees', t.gross], ['Under guarantee', t.under_guarantee], ['Secured', t.secured], ['Reversed', t.reversed], ['Net fees', t.net],
+    ['Gross fees', t.gross], ['Under guarantee', t.under_guarantee], ['Secured', t.secured], ['Reversed', t.reversed], ['Recovered', t.recovered], ['Net fees', t.net],
   ] as const
   return (
     <div className="max-w-4xl space-y-6">
@@ -51,7 +51,7 @@ export default async function RevenuePage({ searchParams }: { searchParams: Prom
         </label>
         <Button variant="outline" className="h-11">Filter</Button>
       </form>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {tiles.map(([k, v]) => (
           <div key={k} className={`${card} !p-3`}>
             <dt className="text-xs text-muted-foreground">{k}</dt>

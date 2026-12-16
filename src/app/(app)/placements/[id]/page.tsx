@@ -7,6 +7,7 @@ import { retentionState } from '@/lib/retention'
 import { inr } from '@/lib/money'
 import { createClient } from '@/lib/supabase/server'
 import { confirmCompletion, decideJoining } from '../actions'
+import { channels, outcomes, risks } from '../../follow-ups/labels'
 import { statusLabels } from '../labels'
 import { CorrectionForm } from './correction-form'
 import { ExitSection, type Exit } from './exit-section'
@@ -14,7 +15,7 @@ import { ExitSection, type Exit } from './exit-section'
 type Placement = {
   id: string; code: string; employee_name: string; employee_code: string | null; status: string
   joining_date: string; end_date: string | null; retention_days: number | null; last_working_date: string | null
-  decision_remarks: string | null
+  decision_remarks: string | null; replacement_case_id: string | null
   clients: { name: string } | null
   vacancies: { code: string; designation: string; department: string } | null
 }
@@ -24,11 +25,12 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
   const { id } = await params
   const db = await createClient()
-  const [placement, fees, evidence, exits] = await Promise.all([
+  const [placement, fees, evidence, exits, followUps] = await Promise.all([
     db.from('placements').select('*, clients(name), vacancies(code, designation, department)').eq('id', id).maybeSingle<Placement>(),
     db.from('placement_fees').select('annual_ctc, fee_percent, fee, agreement_version').eq('placement_id', id).maybeSingle<Fees>(),
     db.from('placement_evidence').select('id, at').eq('placement_id', id).order('at').returns<{ id: string; at: string }[]>(),
     db.from('placement_exits').select('id, last_working_date, reason, status, decision_remarks').eq('placement_id', id).returns<Exit[]>(),
+    db.from('follow_ups').select('id, day, channel, outcome, risk, remarks, at').eq('placement_id', id).order('at', { ascending: false }).returns<{ id: string; day: number; channel: string; outcome: string; risk: string; remarks: string | null; at: string }[]>(),
   ])
   if (exits.error) throw new Error(exits.error.message)
   const p = placement.data
@@ -56,6 +58,7 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
         <Link className="text-sm text-primary underline" href="/placements">All placements</Link>
         <h1 className="mt-2 text-2xl font-semibold">{p.employee_name}</h1>
         <p className="text-sm text-muted-foreground">{p.code}</p>
+        {p.replacement_case_id && <p className="mt-1 text-sm">Free replacement. <Link className="text-primary underline" href={`/replacements/${p.replacement_case_id}`}>See the replacement case</Link></p>}
       </div>
       <dl className={`${card} space-y-2 text-sm`}>
         {rows.filter(([, v]) => v).map(([k, v]) => (
@@ -65,7 +68,7 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
       {p.status === 'pending_approval' && (approver ? (
         <section className="space-y-4">
           <ActionForm action={decideJoining.bind(null, p.id, true)} submit="Approve joining" className={`${card} space-y-3`}>
-            <p className="text-sm">Approving locks in the client’s fee % and retention period as they stand on the joining date, and records the fee as under guarantee.</p>
+            <p className="text-sm">{p.replacement_case_id ? 'This is a free replacement. Approving starts its guarantee period and charges nothing.' : 'Approving locks in the client’s fee % and retention period as they stand on the joining date, and records the fee as under guarantee.'}</p>
             <label className={label}>Note (optional)<input className={input} name="remarks" /></label>
           </ActionForm>
           <ActionForm action={decideJoining.bind(null, p.id, false)} submit="Reject" variant="outline" className={`${card} space-y-3`}>
@@ -83,13 +86,25 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
           ))}
         </section>
       )}
+      {(followUps.data ?? []).length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Follow-ups</h2>
+          <ul className="space-y-2">
+            {followUps.data!.map((u) => (
+              <li key={u.id} className={`${card} !p-3 text-xs text-muted-foreground`}>
+                {new Date(u.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · Day {u.day} · {channels[u.channel]} · {outcomes[u.outcome]} · {risks[u.risk]} risk{u.remarks ? ` · ${u.remarks}` : ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <ExitSection placement={p} exits={exits.data} role={me.role} />
       {me.role === 'super_admin' && p.status === 'live' && f?.fee != null && !exits.data.some((e) => e.status === 'pending') && (
         <CorrectionForm key={`${p.joining_date}-${f.annual_ctc}`} id={p.id} joining={p.joining_date} ctc={f.annual_ctc} percent={f.fee_percent!} fee={f.fee} max={today()} />
       )}
       {state?.label === 'confirmation_pending' && !exits.data.some((e) => e.status === 'pending') && (approver ? (
         <ActionForm action={confirmCompletion.bind(null, p.id)} submit="Confirm completion" className={`${card} space-y-3`}>
-          <p className="text-sm">The retention period ended on {p.end_date}. Confirm only if the client says the person completed that day. This secures the fee.</p>
+          <p className="text-sm">The retention period ended on {p.end_date}. Confirm only if the client says the person completed that day. {p.replacement_case_id ? 'You can then approve the fee recovery from the replacement case.' : 'This secures the fee.'}</p>
           <label className={label}>Client’s email or letter (PDF, JPG or PNG)<input className={`${input} py-2`} name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required /></label>
           <label className={label}>Note (optional)<input className={input} name="remarks" /></label>
         </ActionForm>
