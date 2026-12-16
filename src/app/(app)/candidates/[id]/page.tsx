@@ -6,6 +6,7 @@ import { card } from '@/lib/form'
 import { createClient } from '@/lib/supabase/server'
 import { saveCandidate } from '../actions'
 import { CandidateFields } from '../fields'
+import { KycSection } from './kyc/section'
 
 export default async function CandidatePage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter')
@@ -43,6 +44,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           </div>
         </details>
       )}
+      <KycSection candidate={id} consented={!!c.consent_at} role={me.role} />
     </div>
   )
 }
