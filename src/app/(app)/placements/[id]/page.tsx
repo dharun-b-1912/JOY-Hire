@@ -9,6 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 import { confirmCompletion, decideJoining } from '../actions'
 import { channels, outcomes, risks } from '../../follow-ups/labels'
 import { statusLabels } from '../labels'
+import { markResponseHandled } from '../../portal/actions'
+import { answerLabels } from '../../portal/labels'
 import { CorrectionForm } from './correction-form'
 import { ExitSection, type Exit } from './exit-section'
 
@@ -25,14 +27,16 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
   const { id } = await params
   const db = await createClient()
-  const [placement, fees, evidence, exits, followUps] = await Promise.all([
+  const [placement, fees, evidence, exits, followUps, answers] = await Promise.all([
     db.from('placements').select('*, clients(name), vacancies(code, designation, department)').eq('id', id).maybeSingle<Placement>(),
     db.from('placement_fees').select('annual_ctc, fee_percent, fee, agreement_version').eq('placement_id', id).maybeSingle<Fees>(),
     db.from('placement_evidence').select('id, at').eq('placement_id', id).order('at').returns<{ id: string; at: string }[]>(),
     db.from('placement_exits').select('id, last_working_date, reason, status, decision_remarks').eq('placement_id', id).returns<Exit[]>(),
     db.from('follow_ups').select('id, day, channel, outcome, risk, remarks, at').eq('placement_id', id).order('at', { ascending: false }).returns<{ id: string; day: number; channel: string; outcome: string; risk: string; remarks: string | null; at: string }[]>(),
+    db.from('client_responses').select('id, kind, event_date, remarks, at, handled_at').eq('placement_id', id).order('at', { ascending: false }).returns<{ id: string; kind: string; event_date: string | null; remarks: string | null; at: string; handled_at: string | null }[]>(),
   ])
   if (exits.error) throw new Error(exits.error.message)
+  if (answers.error) throw new Error(answers.error.message)
   const p = placement.data
   if (!p) notFound()
   if (fees.error) throw new Error(fees.error.message)
@@ -96,6 +100,20 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {answers.data.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">What the client said</h2>
+          <p className="text-xs text-muted-foreground">An answer changes nothing by itself. Check it, then approve the exit or completion as usual.</p>
+          {answers.data.map((a) => (
+            <div key={a.id} className={`${card} space-y-2 !p-3 text-sm`}>
+              <p>{new Date(a.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · {answerLabels[a.kind]}{a.event_date ? ` · ${a.event_date}` : ''}{a.remarks ? ` · ${a.remarks}` : ''}{a.handled_at ? ' · dealt with' : ''}</p>
+              {approver && !a.handled_at && (
+                <ActionForm action={markResponseHandled.bind(null, a.id)} submit="Mark as dealt with" variant="outline" className="space-y-2">{null}</ActionForm>
+              )}
+            </div>
+          ))}
         </section>
       )}
       <ExitSection placement={p} exits={exits.data} role={me.role} />

@@ -13,7 +13,7 @@ export async function loadReminders(role: AppRole): Promise<Reminder[]> {
     if (error) throw new Error(error.message)
     invoices = data as ReminderInput['invoices']
   }
-  if (role === 'accounts') return remindersFor({ placements: [], exits: [], cases: [], kyc: [], invoices }, today())
+  if (role === 'accounts') return remindersFor({ placements: [], exits: [], cases: [], kyc: [], invoices, responses: [] }, today())
   const approvals = role !== 'recruiter'
   const [placements, exits, cases, kyc] = await Promise.all([
     db.from('placements').select('id, employee_name, status, joining_date, end_date, follow_ups(day, outcome, risk, at)')
@@ -24,8 +24,12 @@ export async function loadReminders(role: AppRole): Promise<Reminder[]> {
       ? db.from('kyc_documents').select('id, candidate_id, created_at').in('status', ['pending', 'submitted', 'under_verification']) : null,
   ])
   for (const r of [placements, exits, cases, kyc]) if (r?.error) throw new Error(r.error.message)
+  const answers = await db.from('client_responses').select('placement_id, at, placements!inner(employee_name)').is('handled_at', null)
+    .returns<{ placement_id: string; at: string; placements: { employee_name: string } }[]>()
+  if (answers.error) throw new Error(answers.error.message)
   return remindersFor({
     invoices,
+    responses: answers.data!.map((a) => ({ placement_id: a.placement_id, day: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(a.at)), name: a.placements.employee_name })),
     placements: placements.data!,
     exits: exits?.data ?? [],
     cases: cases.data!,

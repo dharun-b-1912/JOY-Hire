@@ -10,3 +10,11 @@ export const portalStatus: Record<string, string> = {
   completed: 'Guarantee completed',
   left_early: 'Left',
 }
+
+export const answerLabels: Record<string, string> = {
+  joined: 'They joined',
+  still_working: 'They are still working',
+  left: 'They have left',
+  completed: 'They completed the guarantee period',
+  replacement_requested: 'We need a replacement',
+}

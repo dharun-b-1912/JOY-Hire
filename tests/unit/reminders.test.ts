@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { remindersFor, type ReminderInput } from '@/lib/reminders'
 
 const today = '2026-12-16'
-const empty: ReminderInput = { placements: [], exits: [], cases: [], kyc: [], invoices: [] }
+const empty: ReminderInput = { placements: [], exits: [], cases: [], kyc: [], invoices: [], responses: [] }
 const live = (end: string, over: Partial<ReminderInput['placements'][number]> = {}) => ({
   id: 'p', employee_name: 'Asha', status: 'live', joining_date: '2026-10-01', end_date: end as string | null,
   follow_ups: [1, 3, 7, 15, 30, 45, 60, 75, 85, 90].map((day) => ({ day, outcome: 'working', risk: 'low', at: '2026-12-01' })), ...over,
@@ -67,4 +67,9 @@ test.each([
   const out = remindersFor({ ...empty, invoices: [{ id: "i", number: "JOY/26-27/0001", due_date, outstanding }] }, today)
   expect(out.map((r) => r.kind)).toEqual(expected)
   if (out.length) expect(out[0].overdue).toBe(overdue)
+})
+
+test('a client answer nobody has dealt with is a reminder from the day it arrives', () => {
+  const out = remindersFor({ ...empty, responses: [{ placement_id: 'p', day: today, name: 'Asha' }] }, today)
+  expect(out).toEqual([expect.objectContaining({ kind: 'client_response', href: '/placements/p', title: expect.stringContaining('Asha') })])
 })
