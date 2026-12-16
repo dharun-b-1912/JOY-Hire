@@ -16,7 +16,7 @@ type Case = {
   clients: { name: string } | null
   vacancies: { code: string; designation: string } | null
 }
-type Person = { id: string; code: string; employee_name: string; status: string; attempt: number; joining_date: string; last_working_date: string | null }
+type Person = { id: string; code: string; employee_name: string; status: string; attempt: number; joining_date: string; end_date: string | null; last_working_date: string | null }
 type Candidate = { id: string; candidates: { code: string; full_name: string } | null }
 
 export default async function ReplacementPage({ params }: { params: Promise<{ id: string }> }) {
@@ -27,7 +27,7 @@ export default async function ReplacementPage({ params }: { params: Promise<{ id
   if (!c) notFound()
   const approver = me.role === 'super_admin' || me.role === 'hr_manager'
   const [people, candidates, recruiters, ledger] = await Promise.all([
-    db.from('placements').select('id, code, employee_name, status, attempt, joining_date, last_working_date')
+    db.from('placements').select('id, code, employee_name, status, attempt, joining_date, end_date, last_working_date')
       .or(`id.eq.${c.original_placement_id},replacement_case_id.eq.${c.id}`).order('attempt').order('created_at').returns<Person[]>(),
     db.from('applications').select('id, candidates(code, full_name)').eq('vacancy_id', c.vacancy_id).eq('stage', 'joining_pending').returns<Candidate[]>(),
     approver ? db.from('profiles').select('id, full_name').eq('role', 'recruiter').eq('is_active', true).order('full_name') : null,
