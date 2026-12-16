@@ -10,7 +10,7 @@ const expected: Record<AppRole, string[]> = {
   management: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Interviews', ...retention, ...finance, 'Recruiter performance', 'Reports', 'Notifications'],
   hr_manager: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Interviews', ...retention, 'Recruiter performance', 'Reports', 'Notifications'],
   recruiter: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Interviews', ...retention, 'Notifications'],
-  accounts: ['Dashboard', 'Clients', 'Vacancies', 'Placements', ...finance, 'Notifications'],
+  accounts: ['Dashboard', 'Clients', 'Vacancies', 'Placements', ...finance, 'Reports', 'Notifications'],
   client_hr: ['My placements', 'Pending confirmations'],
 }
 

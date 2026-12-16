@@ -27,7 +27,7 @@ export const nav: { section: string; items: { label: string; href: string; roles
   ] },
   { section: 'Management', items: [
     { label: 'Recruiter performance', href: '/recruiter-performance', roles: leads },
-    { label: 'Reports', href: '/reports', roles: leads },
+    { label: 'Reports', href: '/reports', roles: [...leads, 'accounts'] },
     { label: 'Notifications', href: '/notifications', roles: staff },
     { label: 'Settings', href: '/settings', roles: ['super_admin'] },
   ] },
