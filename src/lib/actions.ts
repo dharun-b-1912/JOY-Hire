@@ -21,6 +21,18 @@ export async function signOut() {
 
 export async function setPasswordFromInvite(_: string | null, form: FormData) {
   const result = await acceptInvite(String(form.get('token_hash')), String(form.get('password')))
-  if (!result.ok) return result.message
+  if (!result.ok) {
+    if (result.retry) redirect('/set-password')
+    return result.message
+  }
+  redirect('/dashboard')
+}
+
+export async function setPassword(_: string | null, form: FormData) {
+  const password = String(form.get('password'))
+  if (password.length < 10) return 'Use a password of at least 10 characters.'
+  const { auth } = await createClient()
+  const { error } = await auth.updateUser({ password })
+  if (error) return 'That password was not accepted. Try a different, stronger one.'
   redirect('/dashboard')
 }

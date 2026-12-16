@@ -25,10 +25,14 @@ test('short password is rejected before the link is used up', async () => {
   expect(auth.verifyOtp).not.toHaveBeenCalled()
 })
 
-test('password rejected by Supabase: no half-made session is left behind', async () => {
+test('password rejected after the link is used: session is kept so they can try another', async () => {
   auth.updateUser.mockResolvedValue({ error: { code: 'weak_password' } })
-  expect((await acceptInvite('t', 'long-enough-pw')).ok).toBe(false)
-  expect(auth.signOut).toHaveBeenCalled()
+  expect(await acceptInvite('t', 'long-enough-pw')).toEqual({
+    ok: false,
+    retry: true,
+    message: 'That password was not accepted. Try a different, stronger one.',
+  })
+  expect(auth.signOut).not.toHaveBeenCalled()
 })
 
 test('valid link and password', async () => {

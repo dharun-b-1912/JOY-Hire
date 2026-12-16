@@ -1,6 +1,7 @@
 // Creates an invited user and their profile. Runs here because it needs the
 // service key, which the Next.js app never holds.
 import { createClient } from 'npm:@supabase/supabase-js@2.120.1'
+import { canIssueLink } from './decide.ts'
 
 const url = Deno.env.get('SUPABASE_URL')!
 const roles = ['super_admin', 'management', 'hr_manager', 'recruiter', 'accounts', 'client_hr']
@@ -38,7 +39,8 @@ Deno.serve(async (req: Request) => {
   if (linkError || !link.user) return reply({ error: linkError?.message ?? 'Could not create the invite' }, 400)
 
   const { data: existing } = await admin.from('profiles').select('id').eq('id', link.user.id).maybeSingle()
-  if (existing) return reply({ error: 'This person has already been invited' }, 409)
+  if (!canIssueLink(Boolean(existing), link.user.email_confirmed_at)) return reply({ error: 'This person already has an account' }, 409)
+  if (existing) return reply({ tokenHash: link.properties.hashed_token })
 
   // Inserted as the caller, so RLS applies and the audit log records who invited them.
   const { error: insertError } = await caller.from('profiles').insert({ id: link.user.id, full_name: fullName, role, client_id: clientId })
