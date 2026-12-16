@@ -6,10 +6,10 @@ const retention = ['Retention tracker', 'Follow-ups', 'Left employees', 'Replace
 const finance = ['Revenue', 'Negative ledger', 'Invoices & collections']
 
 const expected: Record<AppRole, string[]> = {
-  super_admin: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Interviews', ...retention, ...finance, 'Recruiter performance', 'Reports', 'Notifications', 'Settings'],
-  management: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Interviews', ...retention, ...finance, 'Recruiter performance', 'Reports', 'Notifications'],
-  hr_manager: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Interviews', ...retention, 'Recruiter performance', 'Reports', 'Notifications'],
-  recruiter: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Interviews', ...retention, 'Notifications'],
+  super_admin: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Talent pool', 'Interviews', ...retention, ...finance, 'Recruiter performance', 'Reports', 'Notifications', 'Settings'],
+  management: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Talent pool', 'Interviews', ...retention, ...finance, 'Recruiter performance', 'Reports', 'Notifications'],
+  hr_manager: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Talent pool', 'Interviews', ...retention, 'Recruiter performance', 'Reports', 'Notifications'],
+  recruiter: ['Dashboard', 'Clients', 'Vacancies', 'Placements', 'Candidates & KYC', 'Talent pool', 'Interviews', ...retention, 'Notifications'],
   accounts: ['Dashboard', 'Clients', 'Vacancies', 'Placements', ...finance, 'Reports', 'Notifications'],
   client_hr: ['My placements', 'Pending confirmations'],
 }

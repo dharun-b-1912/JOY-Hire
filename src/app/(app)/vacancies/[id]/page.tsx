@@ -8,6 +8,7 @@ import { statuses } from '../labels'
 import { vacancyOptions } from '../options'
 import { VacancyForm } from '../vacancy-form'
 import { Board } from './pipeline/board'
+import { Fits } from './pipeline/fits'
 
 export default async function VacancyPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
@@ -36,6 +37,7 @@ export default async function VacancyPage({ params }: { params: Promise<{ id: st
           </div>
         </details>
       )}
+      {me.role !== 'accounts' && (v.status === 'open' || !!owed.count) && <Fits vacancy={v} canEdit={me.role !== 'management'} />}
       {me.role !== 'accounts' && <Board vacancy={id} open={v.status === 'open' || !!owed.count} canEdit={me.role !== 'management'} />}
     </div>
   )

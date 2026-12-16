@@ -12,6 +12,7 @@ export const nav: { section: string; items: { label: string; href: string; roles
     { label: 'Vacancies', href: '/vacancies', roles: staff },
     { label: 'Placements', href: '/placements', roles: staff },
     { label: 'Candidates & KYC', href: '/candidates', roles: ops },
+    { label: 'Talent pool', href: '/talent-pool', roles: ops },
     { label: 'Interviews', href: '/interviews', roles: ops },
   ] },
   { section: 'Retention', items: [
