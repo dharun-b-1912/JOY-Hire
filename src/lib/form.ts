@@ -18,5 +18,6 @@ export function friendly(error: { code?: string; message: string }): string {
   if (error.code === '23514') return 'One of the values is not allowed. Check the numbers and dates.'
   if (error.code === '23505') return 'That already exists.'
   if (error.code === '23503') return 'One of the selected items no longer exists. Refresh and try again.'
+  if (error.code === 'PGRST116') return 'Nothing was saved. This record may have been removed, or you may no longer have permission to edit it. Refresh and try again.'
   return error.message
 }

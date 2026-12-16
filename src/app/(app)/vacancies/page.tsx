@@ -16,6 +16,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
   if (recruiter) query = query.eq('recruiter_id', recruiter)
   const [{ data, error }, options] = await Promise.all([query.returns<Row[]>(), vacancyOptions()])
   if (error) throw new Error(error.message)
+  const recruiters = options.recruiters.filter((r) => r.is_active || r.id === recruiter)
 
   const groups = new Map<string, Map<string, Row[]>>()
   for (const v of data) {
@@ -38,10 +39,10 @@ export default async function VacanciesPage({ searchParams }: { searchParams: Pr
           <option value="">All statuses</option>
           {Object.entries(statuses).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        {options.recruiters.length > 0 && (
+        {recruiters.length > 0 && (
           <select className={input} name="recruiter" defaultValue={recruiter ?? ''} aria-label="Recruiter">
             <option value="">All recruiters</option>
-            {options.recruiters.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {recruiters.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         )}
         <button className="h-11 rounded-lg border px-4 text-sm font-medium">Filter</button>

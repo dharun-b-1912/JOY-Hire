@@ -29,7 +29,7 @@ export async function createClientCompany(_: Result, f: FormData): Promise<Resul
 export async function updateClientCompany(id: string, _: Result, f: FormData): Promise<Result> {
   const db = await editor()
   if (!text(f, 'name')) return { error: 'Enter the company name.' }
-  const { error } = await db.from('clients').update({ ...details(f), is_active: f.get('is_active') === 'on' }).eq('id', id)
+  const { error } = await db.from('clients').update({ ...details(f), is_active: f.get('is_active') === 'on' }).eq('id', id).select('id').single()
   if (error) return { error: friendly(error) }
   revalidatePath(`/clients/${id}`)
   return { message: 'Saved.' }

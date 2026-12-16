@@ -30,7 +30,7 @@ export async function saveVacancy(id: string | null, _: Result, f: FormData): Pr
   if (!v.client_id || !v.department || !v.designation || !v.headcount) return { error: 'Choose a client and fill in the department, designation and number of positions.' }
   const db = await createClient()
   if (id) {
-    const { error } = await db.from('vacancies').update(v).eq('id', id)
+    const { error } = await db.from('vacancies').update(v).eq('id', id).select('id').single()
     if (error) return { error: friendly(error) }
     revalidatePath(`/vacancies/${id}`)
     return { message: 'Saved.' }
