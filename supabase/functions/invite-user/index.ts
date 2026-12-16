@@ -19,10 +19,8 @@ Deno.serve(async (req: Request) => {
   const { data: who, error: whoError } = await caller.auth.getUser(token)
   if (whoError || !who.user) return reply({ error: 'Not signed in' }, 401)
 
-  // The token's signature was checked by getUser above, so its aal claim can be read.
-  const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
   const { data: me } = await caller.from('profiles').select('role, is_active').eq('id', who.user.id).maybeSingle()
-  if (claims.aal !== 'aal2' || me?.role !== 'super_admin' || !me.is_active) {
+  if (me?.role !== 'super_admin' || !me.is_active) {
     return reply({ error: 'Only a Super Admin can invite users' }, 403)
   }
 

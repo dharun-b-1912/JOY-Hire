@@ -22,9 +22,9 @@ begin
       ('client_hr',   'aal1', true,  a,          1),
       ('hr_manager',  'aal1', true,  null::uuid, 2),
       ('recruiter',   'aal1', true,  null,       2),
-      ('super_admin', 'aal1', true,  null,       0),
-      ('management',  'aal1', true,  null,       0),
-      ('accounts',    'aal1', true,  null,       0),
+      ('super_admin', 'aal1', true,  null,       2),
+      ('management',  'aal1', true,  null,       2),
+      ('accounts',    'aal1', true,  null,       2),
       ('super_admin', 'aal2', true,  null,       2),
       ('management',  'aal2', true,  null,       2),
       ('accounts',    'aal2', true,  null,       2),
@@ -83,7 +83,7 @@ begin
   reset role;
   if n <> 0 then failed := failed || 'client_hr moved themselves to another client'::text; end if;
 
-  -- A privileged user without MFA can still read their own profile, and only that.
+  -- A user who is not a Super Admin reads their own profile, and only that.
   update public.profiles set role = 'accounts', client_id = null where id = u;
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   set local role authenticated;

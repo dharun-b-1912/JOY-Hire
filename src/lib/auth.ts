@@ -5,8 +5,6 @@ import { createClient } from '@/lib/supabase/server'
 
 export type Profile = { id: string; fullName: string; role: AppRole; clientId: string | null }
 
-const needsMfa: AppRole[] = ['super_admin', 'management', 'accounts']
-
 export const requireProfile = cache(async (): Promise<Profile> => {
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
@@ -19,7 +17,6 @@ export const requireProfile = cache(async (): Promise<Profile> => {
     .maybeSingle()
   if (error) throw new Error(error.message)
   if (!row || !row.is_active) redirect('/login?error=no-access')
-  if (needsMfa.includes(row.role) && data.claims.aal !== 'aal2') redirect('/mfa')
 
   return { id: row.id, fullName: row.full_name, role: row.role, clientId: row.client_id }
 })

@@ -44,7 +44,7 @@ A was picked on 16 Dec 2026.
 
 - **App:** Next.js (App Router, TypeScript), Tailwind + shadcn/ui. No separate API server.
 - **Data:** Supabase Postgres. Schema changes only through migration files in the repo.
-- **Access:** Supabase Auth, staff and client users by invite only, TOTP MFA required for Super Admin, Management and Accounts. Permissions are enforced by Postgres row-level security; hiding a menu is never the control.
+- **Access:** Supabase Auth, staff and client users by invite only, TOTP MFA for Super Admin, Management and Accounts is switched off for now (user decision, 16 Dec 2026). Permissions are enforced by Postgres row-level security; hiding a menu is never the control.
 - **Money and state changes** (approve joining, confirm completion, approve exit, post adjustment) are Postgres functions, so the status change, ledger entry and audit record commit together or not at all.
 - **Documents:** private Supabase Storage buckets, opened through short-lived signed URLs issued server-side, each view logged. Only the last 4 digits of identity numbers are stored as fields.
 - **Scheduled work:** `pg_cron` for reminders and overdue flags. Email through one provider, chosen in Phase 4.
