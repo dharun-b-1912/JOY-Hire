@@ -34,16 +34,6 @@ export async function uploadDocument(candidate: string, _: Result, f: FormData):
   return { message: 'Uploaded.', ok: Date.now() }
 }
 
-export async function openDocument(id: string): Promise<{ url: string } | { error: string }> {
-  await requireRole('super_admin', 'management', 'hr_manager', 'recruiter')
-  const db = await createClient()
-  const { data: path, error } = await db.rpc('open_kyc_document', { p_document: id })
-  if (error) return { error: friendly(error) }
-  const signed = await db.storage.from('kyc').createSignedUrl(path as string, 60)
-  if (signed.error) return { error: signed.error.message }
-  return { url: signed.data.signedUrl }
-}
-
 export async function verifyDocument(candidate: string, id: string, _: Result, f: FormData): Promise<Result> {
   await requireRole('super_admin', 'hr_manager')
   const status = text(f, 'status')

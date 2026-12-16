@@ -3,7 +3,6 @@ import { card, input, label } from '@/lib/form'
 import type { AppRole } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { recordConsent, uploadDocument, verifyDocument } from './actions'
-import { OpenButton } from './open-button'
 
 const kinds: Record<string, string> = { aadhaar: 'Aadhaar', pan: 'PAN', photo: 'Photo', resume: 'Resume', education: 'Education certificate', experience: 'Experience letter', bank: 'Bank proof', other: 'Other' }
 const statuses: Record<string, string> = { pending: 'Pending', submitted: 'Submitted', under_verification: 'Under verification', verified: 'Verified', rejected: 'Rejected', resubmission_required: 'Resubmission required' }
@@ -25,7 +24,7 @@ export async function KycSection({ candidate, consented, role }: { candidate: st
             <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-900">{statuses[d.status]}</span>
           </div>
           {d.remarks && <p className="text-xs text-muted-foreground">{d.remarks}</p>}
-          <OpenButton id={d.id} />
+          <a className="inline-flex min-h-11 items-center text-sm text-primary underline" href={`/candidates/kyc-file/${d.id}`} target="_blank" rel="noreferrer">Open</a>
           {canVerify && (
             <details>
               <summary className="min-h-11 cursor-pointer content-center text-sm text-primary">Review</summary>

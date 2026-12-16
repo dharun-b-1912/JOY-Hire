@@ -39,7 +39,7 @@ begin
   if n <> 0 then failed := failed || 'file readable without a logged view'::text; end if;
   if public.open_kyc_document(d) is distinct from p then failed := failed || 'open did not return the path'::text; end if;
   select count(*) into n from storage.objects where bucket_id = 'kyc' and name = p;
-  if n <> 1 then failed := failed || 'file not readable after a logged view'::text; end if;
+  if n <> 0 then failed := failed || 'file readable directly from storage after a logged view'::text; end if;
   begin
     perform public.verify_kyc_document(d, 'verified', null);
     failed := failed || 'recruiter verified a document'::text;
@@ -56,12 +56,6 @@ begin
   if n <> 1 or not exists (select 1 from public.kyc_views where document_id = d and viewer = u) then
     failed := failed || 'opening did not write exactly one view row for the caller'::text;
   end if;
-  update public.kyc_views set at = now() - interval '2 minutes' where document_id = d;
-  set local role authenticated;
-  select count(*) into n from storage.objects where bucket_id = 'kyc' and name = p;
-  if n <> 0 then failed := failed || 'file readable after the view expired'::text; end if;
-  reset role;
-
   update public.profiles set role = 'accounts' where id = u;
   set local role authenticated;
   begin

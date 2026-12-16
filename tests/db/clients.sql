@@ -50,6 +50,17 @@ begin
   end;
   reset role;
 
+  -- Terms saved earlier are closed: no exception can be slipped into them later.
+  update public.client_agreements set created_at = now() - interval '1 hour' where client_id = c and version = 1;
+  set local role authenticated;
+  begin
+    insert into public.agreement_overrides (agreement_id, scope, match, fee_percent)
+    select id, 'department', 'Production', 12 from public.client_agreements where client_id = c and version = 1;
+    failed := failed || 'an exception was added to already-saved terms'::text;
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+
   perform set_config('request.jwt.claims', json_build_object('sub', rec, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select count(*) into n from public.client_agreements;
