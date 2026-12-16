@@ -45,7 +45,7 @@ export async function KycSection({ candidate, consented, role }: { candidate: st
         </div>
       ))}
       {canAdd && (consented ? (
-        <ActionForm action={uploadDocument.bind(null, candidate)} submit="Upload document" className={`${card} space-y-3`}>
+        <ActionForm key="upload" action={uploadDocument.bind(null, candidate)} submit="Upload document" className={`${card} space-y-3`}>
           <label className={label}>Document type
             <select className={input} name="kind">{Object.entries(kinds).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </label>
@@ -53,7 +53,7 @@ export async function KycSection({ candidate, consented, role }: { candidate: st
           <label className={label}>File (PDF, JPG or PNG, up to 10 MB)<input className={`${input} py-2 text-sm`} name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required /></label>
         </ActionForm>
       ) : (
-        <ActionForm action={recordConsent.bind(null, candidate)} submit="Record consent" className={`${card} space-y-3`}>
+        <ActionForm key="consent" action={recordConsent.bind(null, candidate)} submit="Record consent" className={`${card} space-y-3`}>
           <p className="text-sm">Documents can be uploaded after the candidate has agreed to JOY keeping them.</p>
           <label className={label}>What the documents will be used for<input className={input} name="purpose" defaultValue="Identity verification and job placement" required /></label>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="agreed" className="size-5 accent-emerald-700" required />The candidate has agreed</label>
