@@ -8,6 +8,7 @@ import { inr } from '@/lib/money'
 import { createClient } from '@/lib/supabase/server'
 import { confirmCompletion, decideJoining } from '../actions'
 import { statusLabels } from '../labels'
+import { CorrectionForm } from './correction-form'
 import { ExitSection, type Exit } from './exit-section'
 
 type Placement = {
@@ -83,6 +84,9 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
         </section>
       )}
       <ExitSection placement={p} exits={exits.data} role={me.role} />
+      {me.role === 'super_admin' && p.status === 'live' && f?.fee != null && !exits.data.some((e) => e.status === 'pending') && (
+        <CorrectionForm key={`${p.joining_date}-${f.annual_ctc}`} id={p.id} joining={p.joining_date} ctc={f.annual_ctc} percent={f.fee_percent!} fee={f.fee} max={today()} />
+      )}
       {state?.label === 'confirmation_pending' && !exits.data.some((e) => e.status === 'pending') && (approver ? (
         <ActionForm action={confirmCompletion.bind(null, p.id)} submit="Confirm completion" className={`${card} space-y-3`}>
           <p className="text-sm">The retention period ended on {p.end_date}. Confirm only if the client says the person completed that day. This secures the fee.</p>

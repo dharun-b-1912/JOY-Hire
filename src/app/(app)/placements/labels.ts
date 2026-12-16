@@ -18,6 +18,7 @@ export const placementErrors: Record<string, string> = {
   'confirm completion first': 'That day is after the retention period. Confirm completion with the client’s email or letter first, then record the exit.',
   'last day answer required': 'Say whether the client confirms the person completed their last day.',
   'invalid exit details': 'The last working day must be between the joining date and today, and a reason is required.',
+  'invalid correction': 'Give a reason. The joining date cannot be in the future, and the CTC must be more than zero.',
   'remarks are required': 'Add a note saying why.',
   'invalid joining details': 'The joining date cannot be in the future, and the CTC must be more than zero.',
 }

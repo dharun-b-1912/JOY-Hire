@@ -70,3 +70,14 @@ export async function decideExit(placement: string, id: string, approve: boolean
   revalidatePath('/', 'layout')
   return null
 }
+
+export async function correctPlacement(id: string, _: Result, f: FormData): Promise<Result> {
+  await requireRole('super_admin')
+  const db = await createClient()
+  const { error } = await db.rpc('correct_placement', {
+    p_placement: id, p_joining: text(f, 'joining_date'), p_annual_ctc: text(f, 'annual_ctc'), p_reason: text(f, 'reason'),
+  })
+  if (error) return explain(error)
+  revalidatePath('/', 'layout')
+  return { message: 'Correction saved.' }
+}
