@@ -1,4 +1,4 @@
-export type Result = { error?: string; message?: string; ok?: number } | null
+export type Result = { error?: string; message?: string; ok?: number; link?: { href: string; label: string } } | null
 
 export const input = 'mt-1 h-11 w-full rounded-lg border bg-white px-3 text-base font-normal'
 export const label = 'block text-sm font-medium'

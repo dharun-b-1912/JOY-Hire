@@ -1,5 +1,6 @@
 'use client'
 import { startTransition, useActionState, useEffect, useRef } from 'react'
+import Link from "next/link"
 import { Button } from '@/components/ui/button'
 import type { Result } from '@/lib/form'
 
@@ -28,6 +29,7 @@ export function ActionForm({ action, submit, variant, className, children }: {
     >
       {children}
       {result?.error && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
+      {result?.link && <Link className="block text-sm text-primary underline" href={result.link.href}>{result.link.label}</Link>}
       {result?.message && <p role="status" className="text-sm text-primary">{result.message}</p>}
       <Button variant={variant} className="h-11" disabled={pending}>{pending ? 'Saving…' : submit}</Button>
     </form>

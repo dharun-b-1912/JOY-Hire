@@ -1,0 +1,48 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { ActionForm } from '@/components/action-form'
+import { requireRole } from '@/lib/auth'
+import { card } from '@/lib/form'
+import { createClient } from '@/lib/supabase/server'
+import { saveCandidate } from '../actions'
+import { CandidateFields } from '../fields'
+
+export default async function CandidatePage({ params }: { params: Promise<{ id: string }> }) {
+  const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter')
+  const { id } = await params
+  const db = await createClient()
+  const { data: c } = await db.from('candidates').select('*').eq('id', id).maybeSingle()
+  if (!c) notFound()
+  const sameEmail = c.email
+    ? (await db.from('candidates').select('id, code, full_name').neq('id', id).ilike('email', c.email.replace(/[%_\\]/g, '\\$&')).limit(3)).data ?? []
+    : []
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <div>
+        <Link href="/candidates" className="text-sm text-primary underline">All candidates</Link>
+        <h1 className="mt-1 text-2xl font-semibold">{c.full_name}</h1>
+        <p className="text-sm text-muted-foreground">{c.code} · {c.mobile}</p>
+      </div>
+      {sameEmail.map((o) => (
+        <p key={o.id} className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          This email is also on <Link className="underline" href={`/candidates/${o.id}`}>{o.code}, {o.full_name}</Link>. Check it is not the same person.
+        </p>
+      ))}
+      {me.role === 'management' ? (
+        <dl className="space-y-2 text-sm">
+          {[['Email', c.email], ['Qualification', c.qualification], ['District', c.district], ['Previous employer', c.previous_employer]].map(([k, v]) => (
+            <div key={k}><dt className="text-muted-foreground">{k}</dt><dd>{v || '—'}</dd></div>
+          ))}
+        </dl>
+      ) : (
+        <details className={card}>
+          <summary className="min-h-8 cursor-pointer font-medium">Bio-data</summary>
+          <div className="mt-4">
+            <ActionForm action={saveCandidate.bind(null, id)} submit="Save bio-data"><CandidateFields value={c} /></ActionForm>
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
