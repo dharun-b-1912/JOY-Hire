@@ -86,7 +86,7 @@ export default async function ReplacementPage({ params }: { params: Promise<{ id
             </ActionForm>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Nobody is at Joining pending yet. If the vacancy is closed, ask an HR Manager to reopen it first. Then add the candidate to <Link className="text-primary underline" href={`/vacancies/${c.vacancy_id}`}>the vacancy</Link> and move them to Joining pending first. Then record the joining here, not with “Record joining”, so no second fee is charged.
+              Nobody is at Joining pending yet. Add the candidate to <Link className="text-primary underline" href={`/vacancies/${c.vacancy_id}`}>the vacancy</Link> and move them to Joining pending first. Then record the joining here, not with “Record joining”, so no second fee is charged.
             </p>
           )}
         </details>

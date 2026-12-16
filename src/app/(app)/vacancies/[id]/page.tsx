@@ -17,6 +17,8 @@ export default async function VacancyPage({ params }: { params: Promise<{ id: st
   if (!v) notFound()
   const { clients: client, ...value } = v
   const canEdit = ['super_admin', 'hr_manager'].includes(me.role)
+  // A closed vacancy still takes candidates while a free replacement is owed on it.
+  const owed = await (await createClient()).from('replacement_cases').select('id', { count: 'exact', head: true }).eq('vacancy_id', id).eq('status', 'open')
 
   return (
     <div className="space-y-6">
@@ -34,7 +36,7 @@ export default async function VacancyPage({ params }: { params: Promise<{ id: st
           </div>
         </details>
       )}
-      {me.role !== 'accounts' && <Board vacancy={id} open={v.status === 'open'} canEdit={me.role !== 'management'} />}
+      {me.role !== 'accounts' && <Board vacancy={id} open={v.status === 'open' || !!owed.count} canEdit={me.role !== 'management'} />}
     </div>
   )
 }
