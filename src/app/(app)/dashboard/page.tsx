@@ -1,0 +1,96 @@
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { requireProfile, requireRole } from '@/lib/auth'
+import { card, input, label, today } from '@/lib/form'
+import { inr } from '@/lib/money'
+import { createClient } from '@/lib/supabase/server'
+
+type Counts = { pending: number; live: number; completed: number; left_early: number; open_vacancies: number; open_replacements: number; overdue_replacements: number }
+type Totals = { gross: number; under_guarantee: number; secured: number; reversed: number; recovered: number; net: number }
+type Ending = { id: string; employee_name: string; end_date: string; clients: { name: string } | null }
+
+const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; client?: string }> }) {
+  if ((await requireProfile()).role === 'client_hr') redirect('/portal/placements')
+  const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
+  const q = await searchParams
+  const from = date(q.from), to = date(q.to)
+  const client = /^[0-9a-f-]{36}$/i.test(q.client ?? '') ? q.client! : null
+  const money = ['super_admin', 'management', 'accounts'].includes(me.role)
+  const now = today()
+  const in30 = new Date(Date.parse(now) + 30 * 86_400_000).toISOString().slice(0, 10)
+  const db = await createClient()
+  let endingQuery = db.from('placements').select('id, employee_name, end_date, clients(name)')
+    .eq('status', 'live').gte('end_date', now).lte('end_date', in30).order('end_date')
+  if (client) endingQuery = endingQuery.eq('client_id', client)
+  if (from) endingQuery = endingQuery.gte('joining_date', from)
+  if (to) endingQuery = endingQuery.lte('joining_date', to)
+  const [counts, totals, ending, clients] = await Promise.all([
+    db.rpc('dashboard_summary', { p_from: from, p_to: to, p_client: client }).single<Counts>(),
+    money ? db.rpc('revenue_summary', { p_from: from, p_to: to, p_client: client }).single<Totals>() : null,
+    endingQuery.returns<Ending[]>(),
+    db.from('clients').select('id, name').order('name'),
+  ])
+  for (const r of [counts, totals, ending, clients]) if (r?.error) throw new Error(r.error.message)
+  const c = counts.data!
+  const replacements = me.role === 'accounts' ? '/placements' : '/replacements'
+  const tiles: [string, number, string][] = [
+    ['Waiting for approval', c.pending, '/placements'],
+    ['Working, under guarantee', c.live, '/placements'],
+    ['Completed guarantee', c.completed, '/placements'],
+    ['Left early', c.left_early, me.role === 'accounts' ? '/placements' : '/left'],
+    ['Open vacancies', c.open_vacancies, '/vacancies'],
+    ['Replacements owed', c.open_replacements, replacements],
+    ['Replacements overdue', c.overdue_replacements, replacements],
+  ]
+  const t = totals?.data
+  return (
+    <div className="max-w-4xl space-y-6">
+      <h1 className="text-2xl font-semibold">Dashboard</h1>
+      <form className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+        <label className={label}>Joined from<input className={input} type="date" name="from" defaultValue={from ?? ''} /></label>
+        <label className={label}>Joined to<input className={input} type="date" name="to" defaultValue={to ?? ''} /></label>
+        <label className={label}>Client
+          <select className={input} name="client" defaultValue={client ?? ''}>
+            <option value="">All clients</option>
+            {clients.data!.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+        <Button variant="outline" className="h-11">Filter</Button>
+      </form>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map(([k, v, href]) => (
+          <Link key={k} href={href} className={`${card} !p-3 hover:bg-muted/50`}>
+            <p className="text-xs text-muted-foreground">{k}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{v}</p>
+          </Link>
+        ))}
+      </div>
+      {t && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Consulting fees <span className="text-sm font-normal text-muted-foreground">without GST</span></h2>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            {([['Gross fees', t.gross], ['Under guarantee', t.under_guarantee], ['Secured', t.secured], ['Reversed', t.reversed], ['Recovered', t.recovered], ['Net fees', t.net]] as const).map(([k, v]) => (
+              <div key={k} className={`${card} !p-3`}>
+                <dt className="text-xs text-muted-foreground">{k}</dt>
+                <dd className="mt-1 font-semibold tabular-nums">{inr(v)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      <section className="space-y-2">
+        <h2 className="font-semibold">Guarantees ending in the next 30 days</h2>
+        {ending.data!.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
+        {ending.data!.map((p) => (
+          <Link key={p.id} className={`${card} flex min-h-11 items-center justify-between gap-3 !p-3 text-sm hover:bg-muted/50`} href={`/placements/${p.id}`}>
+            <span className="font-medium">{p.employee_name} <span className="font-normal text-muted-foreground">· {p.clients?.name}</span></span>
+            <span className="shrink-0 text-muted-foreground">{p.end_date}</span>
+          </Link>
+        ))}
+      </section>
+    </div>
+  )
+}
