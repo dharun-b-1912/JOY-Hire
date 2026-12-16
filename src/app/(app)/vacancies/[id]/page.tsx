@@ -7,6 +7,7 @@ import { saveVacancy } from '../actions'
 import { statuses } from '../labels'
 import { vacancyOptions } from '../options'
 import { VacancyForm } from '../vacancy-form'
+import { Board } from './pipeline/board'
 
 export default async function VacancyPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
@@ -18,7 +19,7 @@ export default async function VacancyPage({ params }: { params: Promise<{ id: st
   const canEdit = ['super_admin', 'hr_manager'].includes(me.role)
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <div>
         <Link href="/vacancies" className="text-sm text-primary underline">All vacancies</Link>
         <h1 className="mt-1 text-2xl font-semibold">{v.designation}</h1>
@@ -33,6 +34,7 @@ export default async function VacancyPage({ params }: { params: Promise<{ id: st
           </div>
         </details>
       )}
+      {me.role !== 'accounts' && <Board vacancy={id} open={v.status === 'open'} canEdit={me.role !== 'management'} />}
     </div>
   )
 }
