@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run tests/unit --passWithNoTests",
-    "test:db": "node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/db --no-file-parallelism"
+    "test": "vitest run tests/unit --passWithNoTests"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -25,12 +24,10 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "24.19.5",
-    "@types/pg": "8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
-    "pg": "8.23.1",
     "shadcn": "^4.24.1",
     "tailwindcss": "4.3.5",
     "typescript": "^5",
