@@ -49,7 +49,14 @@ begin
     failed := failed || 'end date did not move with the joining date'::text;
   end if;
   select count(*) into n from public.ledger_entries where placement_id = p1 and kind = 'correction';
-  if n <> 1 then failed := failed || ('a date-only correction posted money: ' || n); end if;
+  if n <> 2 then failed := failed || ('expected the date-only correction to leave its own entry: ' || n); end if;
+  if not exists (select 1 from public.ledger_entries where placement_id = p1 and kind = 'correction' and amount = 0 and reason = 'joined five days later') then
+    failed := failed || 'a date-only correction did not keep its reason on a zero entry'::text;
+  end if;
+  -- recruiters can read the placement row, so the reason (which may name the CTC) must not be on it
+  if exists (select 1 from public.placements where id = p1 and decision_remarks is not null) then
+    failed := failed || 'the correction reason was written to the placement row'::text;
+  end if;
   begin
     perform public.correct_placement(p1, j + 61, 480000, 'future');
     failed := failed || 'joining date corrected into the future'::text;

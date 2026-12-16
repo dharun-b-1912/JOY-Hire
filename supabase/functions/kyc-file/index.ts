@@ -20,5 +20,6 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
   const file = await admin.storage.from('kyc').download(path)
   if (file.error) return reply('File not found', 404)
-  return new Response(file.data, { headers: { 'Content-Type': file.data.type, 'Cache-Control': 'no-store' } })
+  return new Response(file.data, { // functions-js parses image/* as text, so the real type travels in a header.
+    headers: { 'Content-Type': 'application/octet-stream', 'X-File-Type': file.data.type, 'Cache-Control': 'no-store' } })
 })

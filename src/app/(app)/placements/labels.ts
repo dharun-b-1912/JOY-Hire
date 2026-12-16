@@ -19,6 +19,7 @@ export const placementErrors: Record<string, string> = {
   'last day answer required': 'Say whether the client confirms the person completed their last day.',
   'invalid exit details': 'The last working day must be between the joining date and today, and a reason is required.',
   'invalid correction': 'Give a reason. The joining date cannot be in the future, and the CTC must be more than zero.',
+  'exit inside completed guarantee': 'This placement is marked completed, but that day is inside the retention period. If completion was confirmed by mistake, talk to the Super Admin before recording the exit.',
   'remarks are required': 'Add a note saying why.',
   'invalid joining details': 'The joining date cannot be in the future, and the CTC must be more than zero.',
 }

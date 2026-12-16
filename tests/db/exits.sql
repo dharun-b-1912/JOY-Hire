@@ -133,6 +133,25 @@ begin
   select count(*) into n from public.ledger_entries where placement_id = p[4];
   if n <> 2 then failed := failed || ('exit after completion changed the ledger: ' || n || ' rows'); end if;
 
+  -- a completed placement cannot take a last day inside the guarantee: the fee would stay secured
+  reset role;
+  insert into public.candidates (code, full_name, mobile) values ('T-C6', 'P6', '6999999926') returning id into c;
+  insert into public.applications (candidate_id, vacancy_id, stage) values (c, va, 'joining_pending') returning id into a;
+  set local role authenticated;
+  pid := public.submit_joining(a, j, 360000, null);
+  perform public.decide_joining(pid, true, null);
+  reset role;
+  insert into storage.objects (bucket_id, name) values ('evidence', pid || '/letter');
+  set local role authenticated;
+  insert into public.placement_evidence (placement_id, path) values (pid, pid || '/letter') returning id into ev;
+  perform public.confirm_completion(pid, ev, null);
+  begin
+    perform public.submit_exit(pid, j + 44, 'really left on day 45');
+    failed := failed || 'an exit inside the guarantee was accepted on a completed placement'::text;
+  exception when others then
+    if sqlerrm <> 'exit inside completed guarantee' then failed := failed || ('completed early exit raised: ' || sqlerrm); end if;
+  end;
+
   -- rejected exit changes nothing and can be recorded again
   e := public.submit_exit(p[5], j + 20, 'wrong person');
   perform public.decide_exit(e, false, null, null, 'recorded on the wrong employee');
