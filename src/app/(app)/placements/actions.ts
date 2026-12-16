@@ -41,3 +41,32 @@ export async function confirmCompletion(id: string, _: Result, f: FormData): Pro
   revalidatePath('/', 'layout')
   return null
 }
+
+export async function submitExit(id: string, _: Result, f: FormData): Promise<Result> {
+  await requireRole('super_admin', 'hr_manager', 'recruiter')
+  const db = await createClient()
+  const { error } = await db.rpc('submit_exit', { p_placement: id, p_last_day: text(f, 'last_day'), p_reason: text(f, 'reason') })
+  if (error?.code === '23505') return { error: 'An exit has already been recorded for this person. Refresh the page.' }
+  if (error) return explain(error)
+  revalidatePath('/', 'layout')
+  return null
+}
+
+export async function decideExit(placement: string, id: string, approve: boolean, _: Result, f: FormData): Promise<Result> {
+  await requireRole('super_admin', 'hr_manager')
+  const db = await createClient()
+  const answer = text(f, 'completed')
+  let evidence: string | null = null
+  if (approve && answer === 'yes') {
+    const saved = await saveEvidence(db, placement, f)
+    if ('error' in saved) return saved
+    evidence = saved.id
+  }
+  const { error } = await db.rpc('decide_exit', {
+    p_exit: id, p_approve: approve, p_last_day_completed: answer === null ? null : answer === 'yes',
+    p_evidence: evidence, p_remarks: text(f, 'remarks'),
+  })
+  if (error) return explain(error)
+  revalidatePath('/', 'layout')
+  return null
+}

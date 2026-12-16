@@ -8,6 +8,7 @@ import { inr } from '@/lib/money'
 import { createClient } from '@/lib/supabase/server'
 import { confirmCompletion, decideJoining } from '../actions'
 import { statusLabels } from '../labels'
+import { ExitSection, type Exit } from './exit-section'
 
 type Placement = {
   id: string; code: string; employee_name: string; employee_code: string | null; status: string
@@ -22,11 +23,13 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
   const { id } = await params
   const db = await createClient()
-  const [placement, fees, evidence] = await Promise.all([
+  const [placement, fees, evidence, exits] = await Promise.all([
     db.from('placements').select('*, clients(name), vacancies(code, designation, department)').eq('id', id).maybeSingle<Placement>(),
     db.from('placement_fees').select('annual_ctc, fee_percent, fee, agreement_version').eq('placement_id', id).maybeSingle<Fees>(),
     db.from('placement_evidence').select('id, at').eq('placement_id', id).order('at').returns<{ id: string; at: string }[]>(),
+    db.from('placement_exits').select('id, last_working_date, reason, status, decision_remarks').eq('placement_id', id).returns<Exit[]>(),
   ])
+  if (exits.error) throw new Error(exits.error.message)
   const p = placement.data
   if (!p) notFound()
   if (fees.error) throw new Error(fees.error.message)
@@ -79,7 +82,8 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
           ))}
         </section>
       )}
-      {state?.label === 'confirmation_pending' && (approver ? (
+      <ExitSection placement={p} exits={exits.data} role={me.role} />
+      {state?.label === 'confirmation_pending' && !exits.data.some((e) => e.status === 'pending') && (approver ? (
         <ActionForm action={confirmCompletion.bind(null, p.id)} submit="Confirm completion" className={`${card} space-y-3`}>
           <p className="text-sm">The retention period ended on {p.end_date}. Confirm only if the client says the person completed that day. This secures the fee.</p>
           <label className={label}>Client’s email or letter (PDF, JPG or PNG)<input className={`${input} py-2`} name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required /></label>
