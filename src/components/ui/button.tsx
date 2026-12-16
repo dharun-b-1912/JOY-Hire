@@ -43,11 +43,14 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  // Base UI defaults to type="button", which silently stops forms from submitting.
+  type = "submit",
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   return (
     <ButtonPrimitive
       data-slot="button"
+      type={type}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
