@@ -1,4 +1,5 @@
 import type { AppRole } from '@/lib/roles'
+import { all } from '@/lib/all'
 import { today } from '@/lib/form'
 import type { createClient } from '@/lib/supabase/server'
 import { statusLabels } from '../placements/labels'
@@ -9,18 +10,6 @@ type Table = { header: string[]; rows: unknown[][] }
 
 const people: AppRole[] = ['super_admin', 'management', 'hr_manager']
 const money: AppRole[] = ['super_admin', 'management', 'accounts']
-
-// The API returns at most 1,000 rows a request; a silently short export would be worse than a slow one.
-async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
-  const out: T[] = []
-  for (;;) {
-    const { data, error } = await page(out.length, out.length + 999)
-    if (error) throw new Error(error.message)
-    const rows = data as T[]
-    if (rows.length === 0) return out
-    out.push(...rows)
-  }
-}
 
 const within = (day: string, f: Filters) => (!f.from || day >= f.from) && (!f.to || day <= f.to)
 const india = (at: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(at))

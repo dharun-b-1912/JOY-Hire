@@ -7,5 +7,7 @@ export const billingErrors: Record<string, string> = {
   'more than outstanding': 'That is more than the client still owes on this invoice.',
   'more than invoiced': 'That is more than was invoiced for this person, after earlier credit notes.',
   'invoice not paid': 'This invoice is not fully paid yet. Choose “Reduce what the client owes” instead.',
+  'gst not applicable': 'This client’s terms say no GST for these placements. Set GST to 0.',
+  'mixed gst terms': 'Some of these placements are billed with GST and some without. Put them on separate invoices.',
   'already recorded': 'That payment was already recorded.',
 }

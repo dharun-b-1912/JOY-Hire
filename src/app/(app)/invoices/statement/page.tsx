@@ -31,7 +31,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
     const all = data.flatMap((i) => [
       { date: i.issue_date, what: `Invoice ${i.number}`, amount: Number(i.total) },
       ...i.receipts.map((r) => ({ date: r.received_on, what: `${Number(r.amount) + Number(r.tds) < 0 ? 'Payment reversed' : 'Payment'} against ${i.number}${Number(r.tds) !== 0 ? ` (incl. TDS ${inr(Math.abs(r.tds))})` : ''}`, amount: -(Number(r.amount) + Number(r.tds)) })),
-      ...i.credit_notes.filter((c) => c.settlement === 'reduce_due').map((c) => ({ date: c.issue_date, what: `Credit note ${c.number}`, amount: -Number(c.total) })),
+      ...i.credit_notes.filter((c) => c.settlement !== 'refund').map((c) => ({ date: c.issue_date, what: `Credit note ${c.number}${c.settlement === 'adjust_future' ? ' (held for future invoices)' : ''}`, amount: -Number(c.total) })),
     ]).sort((a, b) => a.date.localeCompare(b.date))
     opening = from ? all.filter((l) => l.date < from).reduce((s, l) => s + l.amount, 0) : 0
     lines = all.filter((l) => (!from || l.date >= from) && (!to || l.date <= to))
@@ -65,7 +65,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
               <li key={n} className="flex justify-between gap-3 py-2"><span>{l.date} · {l.what}</span><span className="shrink-0 tabular-nums">{inr(l.amount)}</span></li>
             ))}
           </ul>
-          <div className="flex justify-between font-semibold"><span>Owed at the end</span><span className="tabular-nums">{inr(closing)}</span></div>
+          <div className="flex justify-between font-semibold"><span>{closing < 0 ? 'Balance at the end (negative is credit held for the client)' : 'Owed at the end'}</span><span className="tabular-nums">{inr(closing)}</span></div>
         </section>
       )}
     </div>

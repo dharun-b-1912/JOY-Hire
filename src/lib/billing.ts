@@ -9,8 +9,8 @@ export function ageBucket(due: string, today: string) {
 }
 
 /** Whether to offer a placement for invoicing. public.issue_invoice makes the real decision. */
-export function isBillable(p: { status: string; attempt: number; invoiceOn: string; fee: number; recovered: boolean; lines: { amount: number; gstPercent: number; credited: number }[] }) {
+export function isBillable(p: { status: string; attempt: number; invoiceOn: string; fee: number; recovered: boolean; lines: { total: number; credited: number }[] }) {
   if (p.attempt !== 0 || !(p.fee > 0)) return false
   const statusOk = p.status === 'completed' || (p.status === 'live' && p.invoiceOn === 'joining') || (p.status === 'left_early' && p.recovered)
-  return statusOk && p.lines.every((l) => Math.round(l.credited * 100) >= Math.round(l.amount * (100 + l.gstPercent)))
+  return statusOk && p.lines.every((l) => Math.round(l.credited * 100) >= Math.round(l.total * 100))
 }

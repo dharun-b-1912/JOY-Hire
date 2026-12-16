@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { all } from '@/lib/all'
 import { requireRole } from '@/lib/auth'
 import { ageBucket, isBillable } from '@/lib/billing'
 import { card, today } from '@/lib/form'
@@ -12,33 +13,32 @@ type Candidate = {
   clients: { name: string; invoice_on: string } | null
   placement_fees: { fee: number | null } | { fee: number | null }[] | null
   ledger_entries: { kind: string }[]
-  invoice_items: { amount: number; invoice_id: string; invoices: { gst_percent: number } | null }[]
+  invoice_items: { total: number; invoice_id: string }[]
 }
 
 export default async function InvoicesPage() {
   const me = await requireRole('super_admin', 'management', 'accounts')
   const db = await createClient()
   const [balances, placements, credits] = await Promise.all([
-    db.from('invoice_balances').select('*').order('issue_date', { ascending: false }).returns<Balance[]>(),
-    db.from('placements').select('id, status, attempt, client_id, clients(name, invoice_on), placement_fees(fee), ledger_entries(kind), invoice_items(amount, invoice_id, invoices(gst_percent))')
-      .in('status', ['live', 'completed', 'left_early']).eq('attempt', 0).returns<Candidate[]>(),
-    db.from('credit_notes').select('invoice_id, placement_id, total').returns<{ invoice_id: string; placement_id: string; total: number }[]>(),
+    all<Balance>((a, b) => db.from('invoice_balances').select('*').order('issue_date', { ascending: false }).order('id').range(a, b)),
+    all<Candidate>((a, b) => db.from('placements').select('id, status, attempt, client_id, clients(name, invoice_on), placement_fees(fee), ledger_entries(kind), invoice_items(total, invoice_id)')
+      .in('status', ['live', 'completed', 'left_early']).eq('attempt', 0).order('id').range(a, b)),
+    all<{ invoice_id: string; placement_id: string; total: number }>((a, b) => db.from('credit_notes').select('invoice_id, placement_id, total').order('id').range(a, b)),
   ])
-  for (const r of [balances, placements, credits]) if (r.error) throw new Error(r.error.message)
   const ready = new Map<string, { name: string; count: number; fees: number }>()
-  for (const p of placements.data!) {
+  for (const p of placements) {
     const f = Array.isArray(p.placement_fees) ? p.placement_fees[0] : p.placement_fees
     const fee = Number(f?.fee ?? 0)
     const lines = p.invoice_items.map((i) => ({
-      amount: Number(i.amount), gstPercent: Number(i.invoices?.gst_percent ?? 0),
-      credited: credits.data!.filter((c) => c.invoice_id === i.invoice_id && c.placement_id === p.id).reduce((s, c) => s + Number(c.total), 0),
+      total: Number(i.total),
+      credited: credits.filter((c) => c.invoice_id === i.invoice_id && c.placement_id === p.id).reduce((s, c) => s + Number(c.total), 0),
     }))
     if (!isBillable({ status: p.status, attempt: p.attempt, invoiceOn: p.clients?.invoice_on ?? 'joining', fee, recovered: p.ledger_entries.some((l) => l.kind === 'recovery'), lines })) continue
     const row = ready.get(p.client_id) ?? { name: p.clients?.name ?? '', count: 0, fees: 0 }
     ready.set(p.client_id, { ...row, count: row.count + 1, fees: row.fees + fee })
   }
   const now = today()
-  const ages = ['Not yet due', '1–30 days', '31–60 days', '61–90 days', 'Over 90 days'].map((b) => [b, balances.data!
+  const ages = ['Not yet due', '1–30 days', '31–60 days', '61–90 days', 'Over 90 days'].map((b) => [b, balances
     .filter((i) => i.outstanding > 0 && ageBucket(i.due_date, now) === b).reduce((s, i) => s + Number(i.outstanding), 0)] as const)
   return (
     <div className="max-w-4xl space-y-6">
@@ -66,8 +66,8 @@ export default async function InvoicesPage() {
       </section>
       <section className="space-y-2">
         <h2 className="font-semibold">Invoices</h2>
-        {balances.data!.length === 0 && <p className="text-sm text-muted-foreground">No invoices yet.</p>}
-        {balances.data!.map((i) => (
+        {balances.length === 0 && <p className="text-sm text-muted-foreground">No invoices yet.</p>}
+        {balances.map((i) => (
           <Link key={i.id} href={`/invoices/${i.id}`} className={`${card} flex min-h-11 items-center justify-between gap-3 !p-3 text-sm hover:bg-muted/50`}>
             <span><span className="font-medium">{i.number}</span> <span className="text-muted-foreground">· {i.issue_date} · {inr(i.total)}</span></span>
             <span className={`shrink-0 text-xs ${i.status === 'overdue' ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>{invoiceStatus[i.status]}{i.outstanding > 0 ? ` · ${inr(i.outstanding)} owed` : ''}</span>

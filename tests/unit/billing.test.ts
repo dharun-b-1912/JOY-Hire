@@ -18,9 +18,9 @@ test.each([
   ['waiting for approval', { status: 'pending_approval' }, false],
   ['free replacement', { attempt: 1 }, false],
   ['no fee', { fee: 0 }, false],
-  ['already invoiced', { lines: [{ amount: 29988, gstPercent: 18, credited: 0 }] }, false],
-  ['invoiced, part credited', { lines: [{ amount: 29988, gstPercent: 18, credited: 35385.83 }] }, false],
-  ['invoiced, credited in full', { lines: [{ amount: 29988, gstPercent: 18, credited: 35385.84 }] }, true],
+  ['already invoiced', { lines: [{ total: 35385.84, credited: 0 }] }, false],
+  ['invoiced, part credited', { lines: [{ total: 35385.84, credited: 35385.83 }] }, false],
+  ['invoiced, credited in full', { lines: [{ total: 35385.84, credited: 35385.84 }] }, true],
 ])('%s', (_, over, expected) => {
   expect(isBillable({ ...base, ...over })).toBe(expected)
 })
