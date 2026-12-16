@@ -3,6 +3,8 @@ import { ActionForm } from '@/components/action-form'
 import { card, input, label } from '@/lib/form'
 import { outcomes, stageLabels, steps } from '@/lib/stages'
 import { createClient } from '@/lib/supabase/server'
+import { today } from '@/lib/form'
+import { submitJoining } from '@/app/(app)/placements/actions'
 import { addApplication, moveApplication } from './actions'
 
 type Row = {
@@ -37,7 +39,7 @@ export async function Board({ vacancy, open, canEdit }: { vacancy: string; open:
           const rows = data.filter((a) => a.stage === stage)
           if (rows.length === 0) return null
           const next = order[order.indexOf(stage) + 1]
-          const closed = stage in outcomes
+          const closed = stage in outcomes || stage === 'joined'
           return (
             <div key={stage} className="space-y-2 md:w-64 md:shrink-0">
               <h3 className="text-sm font-medium text-primary">{title} · {rows.length}</h3>
@@ -53,6 +55,16 @@ export async function Board({ vacancy, open, canEdit }: { vacancy: string; open:
                           <li key={e.id}>{new Date(e.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · {stageLabels[e.to_stage]}{e.remarks ? ` · ${e.remarks}` : ''}</li>
                         ))}
                       </ol>
+                    </details>
+                  )}
+                  {canEdit && stage === 'joining_pending' && (
+                    <details>
+                      <summary className="min-h-11 cursor-pointer content-center text-xs text-primary">Record joining</summary>
+                      <ActionForm action={submitJoining.bind(null, a.id)} submit="Send for approval" className="space-y-3 pt-1">
+                        <label className={label}>Joining date<input className={input} name="joining_date" type="date" max={today()} required /></label>
+                        <label className={label}>Annual CTC (₹)<input className={input} name="annual_ctc" type="number" min="1" step="0.01" required /></label>
+                        <label className={label}>Employee code at the client (optional)<input className={input} name="employee_code" /></label>
+                      </ActionForm>
                     </details>
                   )}
                   {canEdit && !closed && (

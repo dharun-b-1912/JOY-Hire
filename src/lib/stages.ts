@@ -14,4 +14,5 @@ export const outcomes: Record<string, string> = {
   offer_declined: 'Offer declined',
   no_show: 'No show',
 }
-export const stageLabels = { ...steps, ...outcomes }
+// `joined` is set only by an approved joining, so it is not a step anyone can move to.
+export const stageLabels: Record<string, string> = { ...steps, joined: 'Joined', ...outcomes }

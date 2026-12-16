@@ -1,0 +1,31 @@
+'use server'
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { requireRole } from '@/lib/auth'
+import { friendly, text, type Result } from '@/lib/form'
+import { createClient } from '@/lib/supabase/server'
+import { placementErrors } from './labels'
+
+const explain = (error: { code?: string; message: string }) => ({ error: placementErrors[error.message] ?? friendly(error) })
+
+export async function submitJoining(application: string, _: Result, f: FormData): Promise<Result> {
+  await requireRole('super_admin', 'hr_manager', 'recruiter')
+  const db = await createClient()
+  const { data, error } = await db.rpc('submit_joining', {
+    p_application: application, p_joining: text(f, 'joining_date'),
+    p_annual_ctc: text(f, 'annual_ctc'), p_employee_code: text(f, 'employee_code'),
+  })
+  if (error?.code === '23505') return { error: 'A joining has already been recorded for this candidate. It is under Placements.' }
+  if (error) return explain(error)
+  revalidatePath('/placements')
+  redirect(`/placements/${data}`)
+}
+
+export async function decideJoining(id: string, approve: boolean, _: Result, f: FormData): Promise<Result> {
+  await requireRole('super_admin', 'hr_manager')
+  const db = await createClient()
+  const { error } = await db.rpc('decide_joining', { p_placement: id, p_approve: approve, p_remarks: text(f, 'remarks') })
+  if (error) return explain(error)
+  revalidatePath('/', 'layout')
+  return null
+}
