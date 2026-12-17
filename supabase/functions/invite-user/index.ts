@@ -4,7 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.120.1'
 import { canIssueLink, shouldRollbackUser } from './decide.ts'
 
 const url = Deno.env.get('SUPABASE_URL')!
-const roles = ['super_admin', 'management', 'hr_manager', 'recruiter', 'accounts', 'client_hr']
+const roles = ['super_admin', 'management', 'hr_manager', 'recruiter', 'accounts', 'auditor', 'client_hr']
 const reply = (body: unknown, status = 200) => Response.json(body, { status })
 
 Deno.serve(async (req: Request) => {

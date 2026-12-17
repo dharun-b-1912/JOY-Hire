@@ -14,7 +14,9 @@ type Ending = { id: string; employee_name: string; end_date: string; clients: { 
 const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; client?: string }> }) {
-  if ((await requireProfile()).role === 'client_hr') redirect('/portal/placements')
+  const { role } = await requireProfile()
+  if (role === 'client_hr') redirect('/portal/placements')
+  if (role === 'auditor') redirect('/calls/audit')
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
   const q = await searchParams
   const from = date(q.from), to = date(q.to)

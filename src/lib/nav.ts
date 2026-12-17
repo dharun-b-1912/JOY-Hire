@@ -15,6 +15,11 @@ export const nav: { section: string; items: { label: string; href: string; roles
     { label: 'Talent pool', href: '/talent-pool', roles: ops },
     { label: 'Interviews', href: '/interviews', roles: ops },
   ] },
+  { section: 'Recruit calls', items: [
+    { label: 'Call queue', href: '/calls', roles: ops },
+    { label: 'My calls', href: '/calls/log', roles: ops },
+    { label: 'Audit queue', href: '/calls/audit', roles: [...leads, 'auditor'] },
+  ] },
   { section: 'Retention', items: [
     { label: 'Retention tracker', href: '/retention', roles: ops },
     { label: 'Follow-ups', href: '/follow-ups', roles: ops },
