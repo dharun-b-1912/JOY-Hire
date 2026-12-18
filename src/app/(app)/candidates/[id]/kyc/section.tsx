@@ -4,7 +4,7 @@ import type { AppRole } from '@/lib/roles'
 import { createClient } from '@/lib/supabase/server'
 import { recordConsent, uploadDocument, verifyDocument } from './actions'
 
-const kinds: Record<string, string> = { aadhaar: 'Aadhaar', pan: 'PAN', photo: 'Photo', resume: 'Resume', education: 'Education certificate', experience: 'Experience letter', bank: 'Bank proof', other: 'Other' }
+const kinds: Record<string, string> = { aadhaar: 'Aadhaar', pan: 'PAN', address: 'Address proof', photo: 'Photo', resume: 'Resume', education: 'Education certificate', experience: 'Experience letter', relieving_letter: 'Relieving letter', salary_slip: 'Salary slip', offer_letter: 'Offer letter', bank: 'Bank proof', other: 'Other' }
 const statuses: Record<string, string> = { pending: 'Pending', submitted: 'Submitted', under_verification: 'Under verification', verified: 'Verified', rejected: 'Rejected', resubmission_required: 'Resubmission required' }
 
 export async function KycSection({ candidate, consented, role }: { candidate: string; consented: boolean; role: AppRole }) {

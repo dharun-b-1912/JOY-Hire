@@ -43,6 +43,7 @@ begin
   delete from public.vacancies where id = any (va);
   delete from public.agreement_overrides where agreement_id in (select id from public.client_agreements where client_id = any (cl));
   delete from public.client_agreements where client_id = any (cl);
+  delete from public.client_files where client_id = any (cl);
   delete from public.client_contacts where client_id = any (cl);
   delete from public.client_branches where client_id = any (cl);
   -- a Client HR test user cannot exist without a company

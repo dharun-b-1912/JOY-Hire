@@ -82,3 +82,20 @@ export async function addTerms(id: string, _: Result, f: FormData): Promise<Resu
   revalidatePath(`/clients/${id}`)
   return { message: 'New terms saved.' }
 }
+
+export async function uploadClientFile(client: string, _: Result, f: FormData): Promise<Result> {
+  const db = await editor()
+  const kind = f.get('kind') === 'logo' ? 'logo' : 'agreement'
+  const file = f.get('file')
+  if (!(file instanceof File) || file.size === 0) return { error: 'Choose a file.' }
+  if (file.size > 10 * 1024 * 1024) return { error: 'The file is larger than 10 MB.' }
+  const allowed = kind === 'logo' ? ['image/jpeg', 'image/png'] : ['application/pdf', 'image/jpeg', 'image/png']
+  if (!allowed.includes(file.type)) return { error: kind === 'logo' ? 'Upload the logo as a JPG or PNG.' : 'Upload a PDF, JPG or PNG.' }
+  const path = `${client}/${crypto.randomUUID()}`
+  const up = await db.storage.from('client-files').upload(path, file, { contentType: file.type })
+  if (up.error) return { error: `Upload failed: ${up.error.message}` }
+  const { error } = await db.from('client_files').insert({ client_id: client, kind, path, name: file.name.slice(0, 200) || kind, content_type: file.type })
+  if (error) return { error: friendly(error) }
+  revalidatePath(`/clients/${client}`)
+  return { message: 'Uploaded.' }
+}

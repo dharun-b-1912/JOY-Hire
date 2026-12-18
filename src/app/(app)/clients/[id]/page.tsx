@@ -6,6 +6,7 @@ import { card, input, label, today } from '@/lib/form'
 import { createClient } from '@/lib/supabase/server'
 import { addBranch, addContact, addTerms, updateClientCompany } from '../actions'
 import { ClientFields } from '../fields'
+import { ClientFiles } from './files'
 import { TermsForm } from './terms-form'
 
 const kinds: Record<string, string> = { hr: 'HR', accounts: 'Accounts', escalation: 'Escalation' }
@@ -60,6 +61,8 @@ export default async function ClientPage({ params, searchParams }: {
           ))}
         </dl>
       ))}
+
+      {tab === 'details' && <ClientFiles db={db} client={id} canEdit={canEdit} />}
 
       {tab === 'branches' && (
         <div className="space-y-4">
