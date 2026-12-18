@@ -1,24 +1,22 @@
-import { requireProfile } from '@/lib/auth'
+import writeXlsxFile from 'write-excel-file/node'
 import { toCsv } from '@/lib/csv'
 import { today } from '@/lib/form'
-import { createClient } from '@/lib/supabase/server'
-import { filtersFrom, reports } from '../reports'
+import { toSheet } from '@/lib/xlsx'
+import { loadReport } from '../load'
 
 export async function GET(request: Request, { params }: { params: Promise<{ report: string }> }) {
-  const me = await requireProfile()
   const key = (await params).report
-  const report = Object.hasOwn(reports, key) ? reports[key] : null
-  if (!report || !report.roles.includes(me.role)) return new Response('Not found', { status: 404 })
-  const filters = filtersFrom(new URL(request.url).searchParams)
-  const db = await createClient()
-  const { header, rows } = await report.run(db, filters)
-  // No file leaves without a record of who took it.
-  const { error } = await db.from('export_log').insert({ report: key, params: filters })
-  if (error) throw new Error(error.message)
-  return new Response(toCsv(header, rows), {
+  const query = new URL(request.url).searchParams
+  const report = await loadReport(key, query)
+  if (!report) return new Response('Not found', { status: 404 })
+  const excel = query.get('format') === 'xlsx'
+  const body = excel
+    ? new Uint8Array(await writeXlsxFile(toSheet(report.header, report.rows)).toBuffer())
+    : toCsv(report.header, report.rows)
+  return new Response(body, {
     headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${key}-${today()}.csv"`,
+      'Content-Type': excel ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${key}-${today()}.${excel ? 'xlsx' : 'csv'}"`,
       'Cache-Control': 'no-store',
     },
   })

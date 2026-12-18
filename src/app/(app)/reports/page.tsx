@@ -14,7 +14,7 @@ export default async function ReportsPage() {
     <div className="max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Reports</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Downloads open in Excel. Every download is recorded with your name. Leave a filter empty to include everything.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Take each report as Excel, CSV, or a page to print or save as PDF. Every one is recorded with your name. Leave a filter empty to include everything.</p>
       </div>
       {/* One plain GET form: each button submits the same filters to its own report. */}
       <form className="space-y-6">
@@ -36,9 +36,13 @@ export default async function ReportsPage() {
         </div>
         <ul className="space-y-2">
           {Object.entries(reports).filter(([, r]) => r.roles.includes(me.role)).map(([key, r]) => (
-            <li key={key} className={`${card} flex items-center justify-between gap-3 !p-3 text-sm`}>
+            <li key={key} className={`${card} flex flex-wrap items-center justify-between gap-3 !p-3 text-sm`}>
               <span><span className="font-medium">{r.label}</span><span className="block text-muted-foreground">{r.about}</span></span>
-              <Button variant="outline" className="h-11 shrink-0" formAction={`/reports/${key}`} aria-label={`Download ${r.label}`}>Download</Button>
+              <span className="flex shrink-0 gap-2">
+                <Button variant="outline" className="h-11" formAction={`/reports/${key}`} name="format" value="xlsx" aria-label={`${r.label} as Excel`}>Excel</Button>
+                <Button variant="outline" className="h-11" formAction={`/reports/${key}`} aria-label={`${r.label} as CSV`}>CSV</Button>
+                <Button variant="outline" className="h-11" formAction={`/reports/${key}/print`} formTarget="_blank" aria-label={`Print ${r.label}`}>Print</Button>
+              </span>
             </li>
           ))}
         </ul>

@@ -4,7 +4,7 @@ import type { AppRole } from '@/lib/roles'
 
 const retention = ['Retention tracker', 'Follow-ups', 'Left employees', 'Replacements']
 const calls = ['Call queue', 'My calls', 'Audit queue']
-const finance = ['Revenue', 'Negative ledger', 'Invoices & collections']
+const finance = ['Revenue', 'Negative ledger', 'Invoices & collections', 'Costs & profit']
 
 const expected: Record<AppRole, string[]> = {
   super_admin: ['Dashboard', 'Clients', 'Vacancies', 'Vacancy dashboard', 'Placements', 'Candidates & KYC', 'Talent pool', 'Resume AI', 'Interviews', ...calls, ...retention, ...finance, 'Activity', 'Recruiter performance', 'Reports', 'Notifications', 'Settings'],

@@ -32,6 +32,7 @@ export const nav: { section: string; items: { label: string; href: string; roles
     { label: 'Revenue', href: '/revenue', roles: money },
     { label: 'Negative ledger', href: '/negative-ledger', roles: money },
     { label: 'Invoices & collections', href: '/invoices', roles: money },
+    { label: 'Costs & profit', href: '/costs', roles: money },
   ] },
   { section: 'Management', items: [
     { label: 'Activity', href: '/activity', roles: leads },

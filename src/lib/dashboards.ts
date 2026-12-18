@@ -123,3 +123,13 @@ export function documentCounts(documents: { candidate_id: string; status: string
   }
   return (candidate: string) => by.get(candidate) ?? { verified: 0, waiting: 0, rejected: 0 }
 }
+
+/** Fees earned less costs, per month. Fees count in the month recorded, without 'secured' (same money twice). */
+export function profitByMonth(ledger: { kind: string; amount: number; at: string }[], costs: { spent_on: string; amount: number }[]) {
+  const by = new Map<string, { month: string; fees: number; costs: number; profit: number }>()
+  const row = (month: string) => by.get(month) ?? by.set(month, { month, fees: 0, costs: 0, profit: 0 }).get(month)!
+  for (const l of ledger) if (l.kind !== 'secured') row(indiaMonth(l.at)).fees += Number(l.amount)
+  for (const c of costs) row(c.spent_on.slice(0, 7)).costs += Number(c.amount)
+  for (const m of by.values()) m.profit = Math.round((m.fees - m.costs) * 100) / 100
+  return [...by.values()].sort((a, b) => a.month.localeCompare(b.month))
+}

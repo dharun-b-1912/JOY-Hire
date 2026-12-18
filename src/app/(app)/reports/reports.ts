@@ -1,6 +1,6 @@
 import type { AppRole } from '@/lib/roles'
 import { all } from '@/lib/all'
-import { clientRetention, documentCounts, monthlySummary, stageCounts } from '@/lib/dashboards'
+import { clientRetention, documentCounts, monthlySummary, profitByMonth, stageCounts } from '@/lib/dashboards'
 import { today } from '@/lib/form'
 import type { createClient } from '@/lib/supabase/server'
 import { stageLabels } from '@/lib/stages'
@@ -169,6 +169,20 @@ export const reports: Record<string, { label: string; about: string; roles: AppR
         header: ['Date', 'Code', 'Employee', 'Client', 'Entry', 'Amount', 'Reason'],
         rows: rows.filter((r) => within(india(r.at), f))
           .map((r) => [india(r.at), r.placements.code, r.placements.employee_name, r.placements.clients?.name, r.kind, Number(r.amount), r.reason]),
+      }
+    },
+  },
+  profitability: {
+    label: 'Profitability', about: 'Fees less costs, month by month. The client and status filters do not apply.', roles: money,
+    run: async (db, f) => {
+      const [ledger, costs] = await Promise.all([
+        all<{ kind: string; amount: number; at: string }>((a, b) => db.from('ledger_entries').select('kind, amount, at').order('at').order('id').range(a, b)),
+        all<{ spent_on: string; amount: number }>((a, b) => db.from('costs').select('spent_on, amount').order('spent_on').order('id').range(a, b)),
+      ])
+      return {
+        header: ['Month', 'Fees', 'Costs', 'Profit'],
+        rows: profitByMonth(ledger.filter((l) => within(india(l.at), f)), costs.filter((c) => within(c.spent_on, f)))
+          .map((m) => [m.month, m.fees, m.costs, m.profit]),
       }
     },
   },

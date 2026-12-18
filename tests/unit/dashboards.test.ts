@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { byClient, clientRetention, documentCounts, monthlySummary, stageCounts, lastMonths, monthlyMoney, toBeSecured, vacancyFill, type MoneyRow } from '@/lib/dashboards'
+import { byClient, clientRetention, documentCounts, monthlySummary, stageCounts, lastMonths, monthlyMoney, toBeSecured, vacancyFill, type MoneyRow, profitByMonth } from '@/lib/dashboards'
 
 const money = (kind: string, amount: number, at: string, client = 'a', status = 'live', end_date = '2027-02-10'): MoneyRow =>
   ({ kind, amount, at, placements: { client_id: client, status, end_date, clients: { name: client.toUpperCase() } } })
@@ -83,4 +83,16 @@ test('documents per candidate: verified, rejected or to be sent again, and every
   const count = documentCounts([d('a', 'verified'), d('a', 'rejected'), d('a', 'resubmission_required'), d('a', 'submitted'), d('a', 'under_verification')])
   expect(count('a')).toEqual({ verified: 1, waiting: 2, rejected: 2 })
   expect(count('b')).toEqual({ verified: 0, waiting: 0, rejected: 0 })
+})
+
+test('profit is fees less costs by month, without counting secured twice', () => {
+  const ledger = [
+    { kind: 'fee', amount: 1000, at: '2027-01-31T20:00:00Z' }, // 1 February in India
+    { kind: 'secured', amount: 1000, at: '2027-02-10T00:00:00Z' },
+    { kind: 'reversal', amount: -200, at: '2027-02-11T00:00:00Z' },
+  ]
+  expect(profitByMonth(ledger, [{ spent_on: '2027-02-05', amount: 300 }, { spent_on: '2027-01-05', amount: 50 }])).toEqual([
+    { month: '2027-01', fees: 0, costs: 50, profit: -50 },
+    { month: '2027-02', fees: 800, costs: 300, profit: 500 },
+  ])
 })
