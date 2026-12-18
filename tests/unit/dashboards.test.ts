@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { byClient, clientRetention, lastMonths, monthlyMoney, toBeSecured, vacancyFill, type MoneyRow } from '@/lib/dashboards'
+import { byClient, clientRetention, documentCounts, monthlySummary, stageCounts, lastMonths, monthlyMoney, toBeSecured, vacancyFill, type MoneyRow } from '@/lib/dashboards'
 
 const money = (kind: string, amount: number, at: string, client = 'a', status = 'live', end_date = '2027-02-10'): MoneyRow =>
   ({ kind, amount, at, placements: { client_id: client, status, end_date, clients: { name: client.toUpperCase() } } })
@@ -62,4 +62,25 @@ test('a seat is filled while the person is still there, and never counts above t
     { name: 'A · Sales', positions: 3, filled: 1, toFill: 2 },
   ])
   expect(r.open.map((x) => [x.id, x.left])).toEqual([['v1', 2]])
+})
+
+test('funnel counts each vacancy’s applications by stage, in the order of the stages given', () => {
+  const apps = [{ vacancy_id: 'v1', stage: 'joined' }, { vacancy_id: 'v1', stage: 'registered' }, { vacancy_id: 'v1', stage: 'joined' }, { vacancy_id: 'v2', stage: 'rejected' }]
+  expect(stageCounts(apps, ['registered', 'joined', 'rejected'])('v1')).toEqual([1, 2, 0])
+  expect(stageCounts(apps, ['registered', 'joined', 'rejected'])('none')).toEqual([0, 0, 0])
+})
+
+test('monthly summary counts approved joinings by joining month, without free replacements', () => {
+  const p = (joining_date: string, status: string, attempt = 0) => ({ joining_date, status, attempt })
+  expect(monthlySummary([p('2027-02-01', 'live'), p('2027-01-31', 'left_early'), p('2027-01-02', 'completed'), p('2027-01-03', 'live', 1), p('2027-01-04', 'pending_approval'), p('2027-01-05', 'rejected')])).toEqual([
+    { month: '2027-01', joinings: 2, live: 0, completed: 1, left_early: 1 },
+    { month: '2027-02', joinings: 1, live: 1, completed: 0, left_early: 0 },
+  ])
+})
+
+test('documents per candidate: verified, rejected or to be sent again, and everything else waiting', () => {
+  const d = (candidate_id: string, status: string) => ({ candidate_id, status })
+  const count = documentCounts([d('a', 'verified'), d('a', 'rejected'), d('a', 'resubmission_required'), d('a', 'submitted'), d('a', 'under_verification')])
+  expect(count('a')).toEqual({ verified: 1, waiting: 2, rejected: 2 })
+  expect(count('b')).toEqual({ verified: 0, waiting: 0, rejected: 0 })
 })

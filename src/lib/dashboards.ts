@@ -93,3 +93,33 @@ export function vacancyFill<V extends Vacancy>(vacancies: V[], placements: { vac
     open: rows.filter((v) => v.left > 0),
   }
 }
+
+export function stageCounts(applications: { vacancy_id: string; stage: string }[], stages: string[]) {
+  const by = new Map<string, number>()
+  for (const a of applications) by.set(`${a.vacancy_id} ${a.stage}`, (by.get(`${a.vacancy_id} ${a.stage}`) ?? 0) + 1)
+  return (vacancy: string) => stages.map((s) => by.get(`${vacancy} ${s}`) ?? 0)
+}
+
+export function monthlySummary(rows: { joining_date: string; status: string; attempt: number }[]) {
+  const by = new Map<string, { month: string; joinings: number; live: number; completed: number; left_early: number }>()
+  for (const p of rows) {
+    if (p.attempt !== 0) continue
+    if (p.status !== 'live' && p.status !== 'completed' && p.status !== 'left_early') continue
+    const month = p.joining_date.slice(0, 7)
+    const row = by.get(month) ?? { month, joinings: 0, live: 0, completed: 0, left_early: 0 }
+    row.joinings++
+    row[p.status]++
+    by.set(month, row)
+  }
+  return [...by.values()].sort((a, b) => a.month.localeCompare(b.month))
+}
+
+export function documentCounts(documents: { candidate_id: string; status: string }[]) {
+  const by = new Map<string, { verified: number; waiting: number; rejected: number }>()
+  for (const d of documents) {
+    const row = by.get(d.candidate_id) ?? { verified: 0, waiting: 0, rejected: 0 }
+    row[d.status === 'verified' ? 'verified' : d.status === 'rejected' || d.status === 'resubmission_required' ? 'rejected' : 'waiting']++
+    by.set(d.candidate_id, row)
+  }
+  return (candidate: string) => by.get(candidate) ?? { verified: 0, waiting: 0, rejected: 0 }
+}

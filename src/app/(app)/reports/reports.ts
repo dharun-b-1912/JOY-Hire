@@ -1,8 +1,9 @@
 import type { AppRole } from '@/lib/roles'
 import { all } from '@/lib/all'
-import { clientRetention } from '@/lib/dashboards'
+import { clientRetention, documentCounts, monthlySummary, stageCounts } from '@/lib/dashboards'
 import { today } from '@/lib/form'
 import type { createClient } from '@/lib/supabase/server'
+import { stageLabels } from '@/lib/stages'
 import { statusLabels } from '../placements/labels'
 
 type Db = Awaited<ReturnType<typeof createClient>>
@@ -11,6 +12,7 @@ type Table = { header: string[]; rows: unknown[][] }
 
 const people: AppRole[] = ['super_admin', 'management', 'hr_manager']
 const money: AppRole[] = ['super_admin', 'management', 'accounts']
+const kyc: AppRole[] = ['super_admin', 'hr_manager']
 
 const within = (day: string, f: Filters) => (!f.from || day >= f.from) && (!f.to || day <= f.to)
 const india = (at: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(at))
@@ -68,9 +70,10 @@ export const reports: Record<string, { label: string; about: string; roles: AppR
         return q.order('created_at').order('id').range(a, b)
       })
       return {
-        header: ['Case', 'Opened', 'Client', 'Who left', 'Placement', 'Deadline', 'Status', 'Closing note'],
+        header: ['Case', 'Opened', 'Client', 'Who left', 'Placement', 'Deadline', 'Status', 'Days open', 'Closing note'],
         rows: rows.filter((r) => within(india(r.created_at), f))
-          .map((r) => [r.code, india(r.created_at), r.clients?.name, r.placements?.employee_name, r.placements?.code, r.deadline, r.status, r.closed_reason]),
+          .map((r) => [r.code, india(r.created_at), r.clients?.name, r.placements?.employee_name, r.placements?.code, r.deadline, r.status,
+            r.status === 'open' ? (Date.parse(today()) - Date.parse(india(r.created_at))) / 86_400_000 : null, r.closed_reason]),
       }
     },
   },
@@ -91,6 +94,67 @@ export const reports: Record<string, { label: string; about: string; roles: AppR
       header: ['Client', 'Joinings', 'Under guarantee', 'Completed', 'Left early', 'Retention %'],
       rows: clientRetention((await placements(db, f)).filter((p) => within(p.joining_date, f)))
         .map((r) => [r.name, r.joinings, r.live, r.completed, r.left_early, r.percent]),
+    }),
+  },
+  'employee-master': {
+    label: 'Employee master', about: 'Everyone who joined a client, with contact details, by joining date.', roles: people,
+    run: async (db, f) => {
+      const rows = await all<Who & { status: string; joining_date: string; candidates: { code: string; mobile: string; district: string | null; qualification: string | null } | null; vacancies: { department: string; designation: string } | null }>((a, b) => {
+        let q = db.from('placements').select('code, employee_name, client_id, status, joining_date, clients(name), candidates(code, mobile, district, qualification), vacancies(department, designation)')
+          .in('status', ['live', 'completed', 'left_early'])
+        if (f.client) q = q.eq('client_id', f.client)
+        return q.order('joining_date').order('id').range(a, b)
+      })
+      return {
+        header: ['Placement', 'Candidate', 'Name', 'Mobile', 'District', 'Qualification', 'Client', 'Department', 'Designation', 'Joined', 'Status'],
+        rows: rows.filter((r) => within(r.joining_date, f))
+          .map((r) => [r.code, r.candidates?.code, r.employee_name, r.candidates?.mobile, r.candidates?.district, r.candidates?.qualification, r.clients?.name, r.vacancies?.department, r.vacancies?.designation, r.joining_date, statusLabels[r.status] ?? r.status]),
+      }
+    },
+  },
+  'candidate-kyc': {
+    label: 'Candidate KYC', about: 'Consent and document checks per candidate, by the date registered. No ID numbers. The client filter does not apply.', roles: kyc,
+    run: async (db, f) => {
+      const [candidates, documents] = await Promise.all([
+        all<{ id: string; code: string; full_name: string; consent_at: string | null; created_at: string }>((a, b) =>
+          db.from('candidates').select('id, code, full_name, consent_at, created_at').is('erased_at', null).order('created_at').order('id').range(a, b)),
+        all<{ candidate_id: string; status: string }>((a, b) => db.from('kyc_documents').select('candidate_id, status').order('id').range(a, b)),
+      ])
+      const count = documentCounts(documents)
+      return {
+        header: ['Candidate', 'Name', 'Registered', 'Consent given', 'Verified', 'Waiting', 'Rejected or to resend'],
+        rows: candidates.filter((c) => within(india(c.created_at), f)).map((c) => {
+          const n = count(c.id)
+          return [c.code, c.full_name, india(c.created_at), c.consent_at ? india(c.consent_at) : 'No', n.verified, n.waiting, n.rejected]
+        }),
+      }
+    },
+  },
+  'vacancy-funnel': {
+    label: 'Vacancy funnel', about: 'Where each candidate is now, per vacancy, by the date the vacancy was added.', roles: people,
+    run: async (db, f) => {
+      const [vacancies, applications] = await Promise.all([
+        all<{ id: string; code: string; department: string; designation: string; status: string; headcount: number; created_at: string; clients: { name: string } | null }>((a, b) => {
+          let q = db.from('vacancies').select('id, code, department, designation, status, headcount, created_at, clients(name)')
+          if (f.client) q = q.eq('client_id', f.client)
+          return q.order('created_at').order('id').range(a, b)
+        }),
+        all<{ vacancy_id: string; stage: string }>((a, b) => db.from('applications').select('vacancy_id, stage').order('id').range(a, b)),
+      ])
+      const counts = stageCounts(applications, Object.keys(stageLabels))
+      return {
+        header: ['Vacancy', 'Client', 'Department', 'Designation', 'Status', 'Openings', ...Object.values(stageLabels)],
+        rows: vacancies.filter((v) => within(india(v.created_at), f))
+          .map((v) => [v.code, v.clients?.name, v.department, v.designation, v.status, v.headcount, ...counts(v.id)]),
+      }
+    },
+  },
+  'monthly-placements': {
+    label: 'Monthly placement summary', about: 'Joinings per month and how they stand now. Free replacements are not counted.', roles: people,
+    run: async (db, f) => ({
+      header: ['Month', 'Joinings', 'Under guarantee', 'Completed', 'Left early'],
+      rows: monthlySummary((await placements(db, f)).filter((p) => within(p.joining_date, f)))
+        .map((r) => [r.month, r.joinings, r.live, r.completed, r.left_early]),
     }),
   },
   'revenue-ledger': {
