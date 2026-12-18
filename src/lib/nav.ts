@@ -14,6 +14,7 @@ export const nav: { section: string; items: { label: string; href: string; roles
     { label: 'Placements', href: '/placements', roles: staff },
     { label: 'Candidates & KYC', href: '/candidates', roles: ops },
     { label: 'Talent pool', href: '/talent-pool', roles: ops },
+    { label: 'Resume AI', href: '/resume-ai', roles: ['super_admin', 'hr_manager', 'recruiter'] },
     { label: 'Interviews', href: '/interviews', roles: ops },
   ] },
   { section: 'Recruit calls', items: [

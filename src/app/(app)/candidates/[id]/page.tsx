@@ -44,6 +44,16 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           </div>
         </details>
       )}
+      {c.previous_jobs.length > 0 && (
+        <section className={`${card} space-y-2 text-sm`}>
+          <h2 className="font-semibold">Work history from the resume</h2>
+          <ul className="list-disc pl-5">
+            {(c.previous_jobs as { employer: string; title: string; start: string; end: string }[]).map((j, i) => (
+              <li key={i}>{j.title}, {j.employer} <span className="text-muted-foreground">({j.start.slice(0, 7)} to {j.end ? j.end.slice(0, 7) : 'now'})</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
       <KycSection candidate={id} consented={!!c.consent_at} role={me.role} />
     </div>
   )
