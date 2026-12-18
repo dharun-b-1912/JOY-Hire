@@ -8,7 +8,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   // Characters with a meaning in PostgREST filter syntax are dropped from the search.
   const q = ((await searchParams).q ?? '').replace(/[,()%*\\"]/g, '').trim()
   const db = await createClient()
-  let query = db.from('candidates').select('id, code, full_name, mobile, qualification').order('created_at', { ascending: false }).limit(50)
+  let query = db.from('candidates').select('id, code, full_name, mobile, qualification').is('erased_at', null).order('created_at', { ascending: false }).limit(50)
   if (q) query = query.or(`full_name.ilike.%${q}%,mobile.ilike.%${q}%,code.ilike.%${q}%`)
   const { data, error } = await query
   if (error) throw new Error(error.message)

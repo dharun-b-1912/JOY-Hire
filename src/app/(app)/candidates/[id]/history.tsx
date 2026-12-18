@@ -10,12 +10,14 @@ type Line = { at: string; title: string; detail?: string | null; href?: string }
 const day = (at: string) => new Date(at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Every application, interview, call and placement of one person, newest first. Row-level security decides what is visible. */
-export async function History({ candidate, mobile }: { candidate: string; mobile: string }) {
+export async function History({ candidate, mobile }: { candidate: string; mobile: string | null }) {
   const db = await createClient()
   const [applications, placements, calls] = await Promise.all([
     db.from('applications').select('id, stage, created_at, vacancy_id, vacancies(designation, clients(name)), interviews(at, result)').eq('candidate_id', candidate),
     db.from('placements').select('id, status, joining_date, last_working_date, clients(name)').eq('candidate_id', candidate),
-    db.from('calls').select('id, outcome, remarks, submitted_at, lead_id, call_leads!inner(mobile)').eq('call_leads.mobile', mobile).not('submitted_at', 'is', null),
+    mobile
+      ? db.from('calls').select('id, outcome, remarks, submitted_at, lead_id, call_leads!inner(mobile)').eq('call_leads.mobile', mobile).not('submitted_at', 'is', null)
+      : { data: [], error: null },
   ])
   for (const r of [applications, placements, calls]) if (r.error) throw new Error(r.error.message)
   type Application = { stage: string; created_at: string; vacancy_id: string; vacancies: { designation: string; clients: { name: string } | null } | null; interviews: { at: string; result: string | null }[] }

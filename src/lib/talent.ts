@@ -24,6 +24,7 @@ export function matchVacancy(v: Vacancy, rows: PoolRow[]) {
   const text = [v.designation, v.job_category, v.description].join(' ')
   const out = []
   for (const r of rows) {
+    if (r.mobile === null) continue
     const roles = [r.preferred_designation, r.previous_designation].map(words)
     const reasons: string[] = []
     let score = 0
@@ -61,6 +62,7 @@ export function poolLine(r: PoolRow): string {
 export function searchPool(rows: PoolRow[], q: string): PoolRow[] {
   const terms = words(q)
   return rows.filter((r) => {
+    if (r.mobile === null) return false
     const hay = [r.full_name, r.code, r.mobile, r.qualification, r.specialization, r.district, r.preferred_designation, r.previous_designation, ...r.skills].join(' ').toLowerCase()
     return terms.every((t) => hay.includes(t))
   })

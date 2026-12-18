@@ -4,6 +4,8 @@ import { ActionForm } from '@/components/action-form'
 import { requireRole } from '@/lib/auth'
 import { card, input, label } from '@/lib/form'
 import { createClient } from '@/lib/supabase/server'
+import { eraseLead } from '../../candidates/erase'
+import { EraseForm } from '../../candidates/erase-form'
 import { reopenLead, saveCall } from '../actions'
 import { modes, outcomes, rounds, statuses, toLocal, verdicts, when } from '../labels'
 
@@ -83,6 +85,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </ActionForm>
       )}
       {me.role !== 'management' && <Link className="block text-sm text-primary underline" href={`/candidates/new?lead=${id}`}>Register as a candidate</Link>}
+      {me.role === 'super_admin' && (
+        <EraseForm action={eraseLead.bind(null, id)} ask="Type their mobile number to confirm" note="Removes this person and their call notes from the call queue." />
+      )}
       <section className="space-y-2">
         <h2 className="font-semibold">Calls so far</h2>
         {calls.length === 0 && <p className="text-sm text-muted-foreground">No calls yet.</p>}
