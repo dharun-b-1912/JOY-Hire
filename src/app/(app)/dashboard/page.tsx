@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Button } from '@/components/ui/button'
+import { all } from '@/lib/all'
 import { requireProfile, requireRole } from '@/lib/auth'
+import { clientRetention } from '@/lib/dashboards'
 import { card, input, label, today } from '@/lib/form'
 import { inr } from '@/lib/money'
 import { loadReminders } from '../notifications/load'
@@ -10,6 +12,7 @@ import { createClient } from '@/lib/supabase/server'
 type Counts = { pending: number; live: number; completed: number; left_early: number; open_vacancies: number; open_replacements: number; overdue_replacements: number }
 type Totals = { gross: number; under_guarantee: number; secured: number; reversed: number; recovered: number; net: number }
 type Ending = { id: string; employee_name: string; end_date: string; clients: { name: string } | null }
+type Placed = Ending & { client_id: string; status: string; joining_date: string; attempt: number; follow_ups: { risk: string; at: string }[] }
 
 const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
 
@@ -30,12 +33,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (client) endingQuery = endingQuery.eq('client_id', client)
   if (from) endingQuery = endingQuery.gte('joining_date', from)
   if (to) endingQuery = endingQuery.lte('joining_date', to)
-  const [counts, totals, ending, clients, reminders] = await Promise.all([
+  const placedRows = all<Placed>((a, b) => {
+    let p = db.from('placements').select('id, employee_name, client_id, status, joining_date, end_date, attempt, clients(name), follow_ups(risk, at)')
+      .in('status', ['live', 'completed', 'left_early'])
+    if (client) p = p.eq('client_id', client)
+    if (from) p = p.gte('joining_date', from)
+    if (to) p = p.lte('joining_date', to)
+    return p.order('joining_date', { ascending: false }).order('id').range(a, b)
+  })
+  const [counts, totals, ending, clients, reminders, placed] = await Promise.all([
     db.rpc('dashboard_summary', { p_from: from, p_to: to, p_client: client }).single<Counts>(),
     money ? db.rpc('revenue_summary', { p_from: from, p_to: to, p_client: client }).single<Totals>() : null,
     endingQuery.returns<Ending[]>(),
     db.from('clients').select('id, name').order('name'),
     loadReminders(me.role),
+    placedRows,
   ])
   for (const r of [counts, totals, ending, clients]) if (r?.error) throw new Error(r.error.message)
   const c = counts.data!
@@ -50,6 +62,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ['Replacements overdue', c.overdue_replacements, replacements],
   ]
   const t = totals?.data
+  const live = placed.filter((p) => p.status === 'live')
+  const ago30 = new Date(Date.parse(now) - 30 * 86_400_000).toISOString().slice(0, 10)
+  // The latest follow-up says how the person is now; an earlier worry may have been settled.
+  const risk = (p: Placed) => p.follow_ups.reduce<Placed['follow_ups'][number] | null>((a, f) => (!a || f.at > a.at ? f : a), null)?.risk
+  const lists: [string, Placed[], (p: Placed) => string][] = [
+    ['Waiting for the client’s confirmation', live.filter((p) => p.end_date < now), (p) => `ended ${p.end_date}`],
+    ...(me.role === 'accounts' ? [] : [['At high risk of leaving', live.filter((p) => ['high', 'critical'].includes(risk(p) ?? '')), (p: Placed) => `${risk(p)} risk`] as [string, Placed[], (p: Placed) => string]]),
+    ['Joined in the last 30 days', placed.filter((p) => p.joining_date >= ago30), (p) => `joined ${p.joining_date}`],
+  ]
+  const retention = clientRetention(placed)
   return (
     <div className="max-w-4xl space-y-6">
       <h1 className="text-2xl font-semibold">Dashboard</h1>
@@ -89,6 +111,37 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </div>
             ))}
           </dl>
+        </section>
+      )}
+      {lists.map(([title, rows, note]) => (
+        <section key={title} className="space-y-2">
+          <h2 className="font-semibold">{title} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
+          {rows.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
+          {rows.slice(0, 10).map((p) => (
+            <Link key={p.id} className={`${card} flex min-h-11 items-center justify-between gap-3 !p-3 text-sm hover:bg-muted/50`} href={`/placements/${p.id}`}>
+              <span className="font-medium">{p.employee_name} <span className="font-normal text-muted-foreground">· {p.clients?.name}</span></span>
+              <span className="shrink-0 text-muted-foreground">{note(p)}</span>
+            </Link>
+          ))}
+          {rows.length > 10 && <p className="text-xs text-muted-foreground">Showing 10 of {rows.length}.</p>}
+        </section>
+      ))}
+      {retention.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Retention by client</h2>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs text-muted-foreground">{['Client', 'Joined', 'Under guarantee', 'Completed', 'Left early', 'Retained'].map((h) => <th key={h} className="p-3 font-medium">{h}</th>)}</tr></thead>
+              <tbody className="tabular-nums">
+                {retention.map((r) => (
+                  <tr key={r.name} className="border-t">
+                    <th scope="row" className="p-3 text-left font-medium">{r.name}</th>
+                    {[r.joinings, r.live, r.completed, r.left_early, r.percent === null ? '—' : `${r.percent}%`].map((v, i) => <td key={i} className="p-3">{v}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       <section className="space-y-2">

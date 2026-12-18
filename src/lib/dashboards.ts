@@ -1,0 +1,95 @@
+/** The dashboard figures, worked out from rows the caller's own access rules already allowed. */
+export type MoneyRow = {
+  kind: string; amount: number; at: string
+  placements: { client_id: string; status: string; end_date: string | null; clients: { name: string } | null }
+}
+
+export function lastMonths(today: string, n: number) {
+  const [y, m] = today.split('-').map(Number)
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7))
+}
+
+const indiaMonth = (at: string) => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7)
+// Same meaning as revenue_summary: 'secured' only marks a fee as safe, so adding it would count the money twice.
+const fee = (r: MoneyRow) => (r.kind === 'fee' || r.kind === 'correction' ? Number(r.amount) : 0)
+const reversal = (r: MoneyRow) => (r.kind === 'reversal' ? -Number(r.amount) : 0)
+
+export function monthlyMoney(rows: MoneyRow[], months: string[]) {
+  const out = months.map((month) => ({ month, fees: 0, reversed: 0 }))
+  for (const r of rows) {
+    const m = out[months.indexOf(indiaMonth(r.at))]
+    if (!m) continue
+    m.fees += fee(r)
+    m.reversed += reversal(r)
+  }
+  return out
+}
+
+export function byClient(rows: MoneyRow[]) {
+  const by = new Map<string, { name: string; fees: number; reversed: number; net: number }>()
+  for (const r of rows) {
+    const c = by.get(r.placements.client_id) ?? { name: r.placements.clients?.name ?? 'Unknown client', fees: 0, reversed: 0, net: 0 }
+    c.fees += fee(r)
+    c.reversed += reversal(r)
+    if (r.kind !== 'secured') c.net += Number(r.amount)
+    by.set(r.placements.client_id, c)
+  }
+  return [...by.values()].sort((a, b) => b.net - a.net)
+}
+
+export function toBeSecured(rows: MoneyRow[]) {
+  const by = new Map<string, number>()
+  for (const r of rows) {
+    if (r.placements.status !== 'live' || !r.placements.end_date || !fee(r)) continue
+    const month = r.placements.end_date.slice(0, 7)
+    by.set(month, (by.get(month) ?? 0) + fee(r))
+  }
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([month, amount]) => ({ month, amount }))
+}
+
+export function clientRetention(rows: { client_id: string; status: string; attempt: number; clients: { name: string } | null }[]) {
+  const by = new Map<string, { name: string; live: number; completed: number; left_early: number }>()
+  for (const p of rows) {
+    if (p.attempt !== 0) continue
+    if (p.status !== 'live' && p.status !== 'completed' && p.status !== 'left_early') continue
+    const row = by.get(p.client_id) ?? { name: p.clients?.name ?? '', live: 0, completed: 0, left_early: 0 }
+    row[p.status]++
+    by.set(p.client_id, row)
+  }
+  return [...by.values()].map(({ name, live, completed, left_early }) => ({
+    name, joinings: live + completed + left_early, live, completed, left_early,
+    percent: completed + left_early ? Math.round((100 * completed) / (completed + left_early)) : null,
+  }))
+}
+
+type Vacancy = { id: string; status: string; headcount: number; department: string; designation: string; priority: string; recruiter_id: string | null; clients: { name: string } | null }
+
+export function vacancyFill<V extends Vacancy>(vacancies: V[], placements: { vacancy_id: string; status: string; last_working_date: string | null }[]) {
+  const there = new Map<string, number>()
+  for (const p of placements) {
+    if ((p.status === 'live' || p.status === 'completed') && !p.last_working_date) there.set(p.vacancy_id, (there.get(p.vacancy_id) ?? 0) + 1)
+  }
+  const rows = vacancies.filter((v) => v.status !== 'cancelled').map((v) => {
+    const filled = Math.min(there.get(v.id) ?? 0, v.headcount)
+    // Only an open vacancy is still being hired for.
+    return { ...v, filled, left: v.status === 'open' ? v.headcount - filled : 0 }
+  })
+  const departments = new Map<string, { name: string; positions: number; filled: number; toFill: number }>()
+  for (const v of rows) {
+    const name = `${v.clients?.name ?? 'Unknown client'} · ${v.department}`
+    const d = departments.get(name) ?? { name, positions: 0, filled: 0, toFill: 0 }
+    d.positions += v.headcount
+    d.filled += v.filled
+    d.toFill += v.left
+    departments.set(name, d)
+  }
+  const positions = rows.reduce((n, v) => n + v.headcount, 0)
+  const filled = rows.reduce((n, v) => n + v.filled, 0)
+  return {
+    positions, filled,
+    toFill: rows.reduce((n, v) => n + v.left, 0),
+    percent: positions ? Math.round((100 * filled) / positions) : null,
+    departments: [...departments.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    open: rows.filter((v) => v.left > 0),
+  }
+}

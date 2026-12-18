@@ -1,5 +1,6 @@
 import type { AppRole } from '@/lib/roles'
 import { all } from '@/lib/all'
+import { clientRetention } from '@/lib/dashboards'
 import { today } from '@/lib/form'
 import type { createClient } from '@/lib/supabase/server'
 import { statusLabels } from '../placements/labels'
@@ -86,20 +87,11 @@ export const reports: Record<string, { label: string; about: string; roles: AppR
   },
   'client-retention': {
     label: 'Client retention', about: 'How many placed people stayed, per client, by joining date. Free replacements are not counted.', roles: people,
-    run: async (db, f) => {
-      const by = new Map<string, { name: string; live: number; completed: number; left_early: number }>()
-      for (const p of await placements(db, f)) {
-        if (p.attempt !== 0 || !within(p.joining_date, f)) continue
-        if (p.status !== 'live' && p.status !== 'completed' && p.status !== 'left_early') continue
-        const row = by.get(p.client_id) ?? { name: p.clients?.name ?? '', live: 0, completed: 0, left_early: 0 }
-        row[p.status]++
-        by.set(p.client_id, row)
-      }
-      return {
-        header: ['Client', 'Joinings', 'Under guarantee', 'Completed', 'Left early', 'Retention %'],
-        rows: [...by.values()].map((r) => [r.name, r.live + r.completed + r.left_early, r.live, r.completed, r.left_early, r.completed + r.left_early ? Math.round((100 * r.completed) / (r.completed + r.left_early)) : null]),
-      }
-    },
+    run: async (db, f) => ({
+      header: ['Client', 'Joinings', 'Under guarantee', 'Completed', 'Left early', 'Retention %'],
+      rows: clientRetention((await placements(db, f)).filter((p) => within(p.joining_date, f)))
+        .map((r) => [r.name, r.joinings, r.live, r.completed, r.left_early, r.percent]),
+    }),
   },
   'revenue-ledger': {
     label: 'Revenue ledger', about: 'Fees secured, reversed and recovered, by the date recorded.', roles: money,

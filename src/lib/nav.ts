@@ -10,6 +10,7 @@ export const nav: { section: string; items: { label: string; href: string; roles
     { label: 'Dashboard', href: '/dashboard', roles: staff },
     { label: 'Clients', href: '/clients', roles: staff },
     { label: 'Vacancies', href: '/vacancies', roles: staff },
+    { label: 'Vacancy dashboard', href: '/vacancies/dashboard', roles: [...leads, 'accounts'] },
     { label: 'Placements', href: '/placements', roles: staff },
     { label: 'Candidates & KYC', href: '/candidates', roles: ops },
     { label: 'Talent pool', href: '/talent-pool', roles: ops },
