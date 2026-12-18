@@ -18,7 +18,7 @@ export async function loadReminders(role: AppRole): Promise<Reminder[]> {
   const defaults = await db.from('app_defaults').select('follow_up_days').single()
   if (defaults.error) throw new Error(defaults.error.message)
   const [placements, exits, cases, kyc] = await Promise.all([
-    db.from('placements').select('id, employee_name, status, joining_date, end_date, follow_ups(day, outcome, risk, at)')
+    db.from('placements').select('id, employee_name, status, joining_date, end_date, follow_ups(day, outcome, risk, at, next_date)')
       .in('status', approvals ? ['live', 'pending_approval'] : ['live']).returns<ReminderInput['placements']>(),
     approvals ? db.from('placement_exits').select('id, placement_id, last_working_date').eq('status', 'pending') : null,
     db.from('replacement_cases').select('id, code, deadline').eq('status', 'open'),

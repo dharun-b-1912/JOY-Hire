@@ -6,6 +6,7 @@ import { requireProfile, requireRole } from '@/lib/auth'
 import { clientRetention } from '@/lib/dashboards'
 import { card, input, label, today } from '@/lib/form'
 import { inr } from '@/lib/money'
+import { statusLabels } from '../placements/labels'
 import { loadReminders } from '../notifications/load'
 import { createClient } from '@/lib/supabase/server'
 
@@ -16,40 +17,56 @@ type Placed = Ending & { client_id: string; status: string; joining_date: string
 
 const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; client?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Partial<Record<'from' | 'to' | 'client' | 'branch' | 'department' | 'designation' | 'recruiter' | 'status', string>>> }) {
   const { role } = await requireProfile()
   if (role === 'client_hr') redirect('/portal/placements')
   if (role === 'auditor') redirect('/calls/audit')
   const me = await requireRole('super_admin', 'management', 'hr_manager', 'recruiter', 'accounts')
   const q = await searchParams
   const from = date(q.from), to = date(q.to)
-  const client = /^[0-9a-f-]{36}$/i.test(q.client ?? '') ? q.client! : null
+  const uuid = (v?: string) => (/^[0-9a-f-]{36}$/i.test(v ?? '') ? v! : null)
+  const client = uuid(q.client), branch = uuid(q.branch), recruiter = uuid(q.recruiter)
+  const department = q.department || null, designation = q.designation || null
+  const status = q.status && q.status in statusLabels ? q.status : null
+  // Placement rows are narrowed through their vacancy; !inner drops the ones that do not match.
+  const byVacancy = [['vacancies.branch_id', branch], ['vacancies.department', department], ['vacancies.designation', designation]].filter((f): f is [string, string] => !!f[1])
+  const join = byVacancy.length ? ', vacancies!inner(id)' : ''
   const money = ['super_admin', 'management', 'accounts'].includes(me.role)
   const now = today()
   const in30 = new Date(Date.parse(now) + 30 * 86_400_000).toISOString().slice(0, 10)
   const db = await createClient()
-  let endingQuery = db.from('placements').select('id, employee_name, end_date, clients(name)')
+  let endingQuery = db.from('placements').select(`id, employee_name, end_date, clients(name)${join}`)
     .eq('status', 'live').gte('end_date', now).lte('end_date', in30).order('end_date')
   if (client) endingQuery = endingQuery.eq('client_id', client)
   if (from) endingQuery = endingQuery.gte('joining_date', from)
   if (to) endingQuery = endingQuery.lte('joining_date', to)
+  if (recruiter) endingQuery = endingQuery.eq('recruiter_id', recruiter)
+  if (status) endingQuery = endingQuery.eq('status', status)
+  for (const [column, value] of byVacancy) endingQuery = endingQuery.eq(column, value)
   const placedRows = all<Placed>((a, b) => {
-    let p = db.from('placements').select('id, employee_name, client_id, status, joining_date, end_date, attempt, clients(name), follow_ups(risk, at)')
+    let p = db.from('placements').select(`id, employee_name, client_id, status, joining_date, end_date, attempt, clients(name), follow_ups(risk, at)${join}`)
       .in('status', ['live', 'completed', 'left_early'])
     if (client) p = p.eq('client_id', client)
     if (from) p = p.gte('joining_date', from)
     if (to) p = p.lte('joining_date', to)
+    if (recruiter) p = p.eq('recruiter_id', recruiter)
+    if (status) p = p.eq('status', status)
+    for (const [column, value] of byVacancy) p = p.eq(column, value)
     return p.order('joining_date', { ascending: false }).order('id').range(a, b)
   })
-  const [counts, totals, ending, clients, reminders, placed] = await Promise.all([
-    db.rpc('dashboard_summary', { p_from: from, p_to: to, p_client: client }).single<Counts>(),
-    money ? db.rpc('revenue_summary', { p_from: from, p_to: to, p_client: client }).single<Totals>() : null,
+  const filters = { p_from: from, p_to: to, p_client: client, p_branch: branch, p_department: department, p_designation: designation, p_recruiter: recruiter, p_status: status }
+  const [counts, totals, ending, clients, reminders, placed, branches, roles, recruiters] = await Promise.all([
+    db.rpc('dashboard_summary', filters).single<Counts>(),
+    money ? db.rpc('revenue_summary', filters).single<Totals>() : null,
     endingQuery.returns<Ending[]>(),
     db.from('clients').select('id, name').order('name'),
     loadReminders(me.role),
     placedRows,
+    db.from('client_branches').select('id, name, clients(name)').order('name').returns<{ id: string; name: string; clients: { name: string } | null }[]>(),
+    db.from('vacancies').select('department, designation'),
+    db.from('profiles').select('id, full_name').eq('role', 'recruiter').order('full_name'),
   ])
-  for (const r of [counts, totals, ending, clients]) if (r?.error) throw new Error(r.error.message)
+  for (const r of [counts, totals, ending, clients, branches, roles, recruiters]) if (r?.error) throw new Error(r.error.message)
   const c = counts.data!
   const replacements = me.role === 'accounts' ? '/placements' : '/replacements'
   const tiles: [string, number, string][] = [
@@ -72,6 +89,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ['Joined in the last 30 days', placed.filter((p) => p.joining_date >= ago30), (p) => `joined ${p.joining_date}`],
   ]
   const retention = clientRetention(placed)
+  const unique = (values: string[]) => [...new Set(values)].sort()
+  const choices: [string, string, string | null, [string, string][]][] = [
+    ['client', 'Client', client, clients.data!.map((x) => [x.id, x.name])],
+    ['branch', 'Branch', branch, branches.data!.map((x) => [x.id, `${x.clients?.name} · ${x.name}`])],
+    ['department', 'Department', department, unique(roles.data!.map((x) => x.department)).map((x) => [x, x])],
+    ['designation', 'Designation', designation, unique(roles.data!.map((x) => x.designation)).map((x) => [x, x])],
+    // A recruiter only ever sees their own figures, so the list is for managers.
+    ...(recruiters.data!.length && me.role !== 'recruiter' ? [['recruiter', 'Recruiter', recruiter, recruiters.data!.map((x) => [x.id, x.full_name])] as [string, string, string | null, [string, string][]]] : []),
+    ['status', 'Placement status', status, Object.entries(statusLabels)],
+  ]
   return (
     <div className="max-w-4xl space-y-6">
       <h1 className="text-2xl font-semibold">Dashboard</h1>
@@ -81,15 +108,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <span className="text-primary underline">See them</span>
         </Link>
       )}
-      <form className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
         <label className={label}>Joined from<input className={input} type="date" name="from" defaultValue={from ?? ''} /></label>
         <label className={label}>Joined to<input className={input} type="date" name="to" defaultValue={to ?? ''} /></label>
-        <label className={label}>Client
-          <select className={input} name="client" defaultValue={client ?? ''}>
-            <option value="">All clients</option>
-            {clients.data!.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </label>
+        {choices.map(([name, title, value, options]) => (
+          <label key={name} className={label}>{title}
+            <select className={input} name={name} defaultValue={value ?? ''}>
+              <option value="">All</option>
+              {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        ))}
         <Button variant="outline" className="h-11">Filter</Button>
       </form>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

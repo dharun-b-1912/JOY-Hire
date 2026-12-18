@@ -10,7 +10,7 @@ export async function saveDefaults(_: Result, f: FormData): Promise<Result> {
   const days = parseDays(text(f, 'follow_up_days') ?? '')
   if (!days) return { error: 'Write the call days as numbers with commas, for example 1, 7, 30. Up to 30 of them.' }
   const { error } = await (await createClient()).from('app_defaults')
-    .update({ fee_percent: text(f, 'fee_percent'), retention_days: text(f, 'retention_days'), follow_up_days: days })
+    .update({ fee_percent: text(f, 'fee_percent'), retention_days: text(f, 'retention_days'), follow_up_days: days, incentive_percent: text(f, 'incentive_percent') })
     .eq('id', 'defaults').select('id').single()
   if (error) return { error: friendly(error) }
   revalidatePath('/', 'layout')

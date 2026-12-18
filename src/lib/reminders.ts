@@ -1,7 +1,7 @@
-import { nextDue } from '@/lib/follow-ups'
+import { nextCall } from '@/lib/follow-ups'
 
 export type ReminderInput = {
-  placements: { id: string; employee_name: string; status: string; joining_date: string; end_date: string | null; follow_ups: { day: number; outcome: string; risk: string; at: string }[] }[]
+  placements: { id: string; employee_name: string; status: string; joining_date: string; end_date: string | null; follow_ups: { day: number; outcome: string; risk: string; at: string; next_date?: string | null }[] }[]
   exits: { id: string; placement_id: string; last_working_date: string }[]
   cases: { id: string; code: string; deadline: string }[]
   kyc: { id: string; candidate_id: string; created: string }[]
@@ -23,7 +23,7 @@ export function remindersFor(input: ReminderInput, today: string): Reminder[] {
     if (p.status !== 'live' || !p.end_date) continue
     if (p.end_date < today) add('confirmation_pending', `Confirm with the client that ${p.employee_name} completed the guarantee`, href, p.end_date)
     else if (p.end_date <= addDays(today, 30)) add('guarantee_ending', `${p.employee_name}'s guarantee ends`, href, p.end_date)
-    const call = nextDue({ joining_date: p.joining_date, end_date: p.end_date }, p.follow_ups.filter((f) => f.outcome !== 'no_answer').map((f) => f.day), today, input.callDays)
+    const call = nextCall({ joining_date: p.joining_date, end_date: p.end_date }, p.follow_ups, today, input.callDays)
     if (call && call.date <= today) add('follow_up', `Day ${call.day} call to ${p.employee_name}`, '/follow-ups', call.date)
     const last = p.follow_ups.reduce<(typeof p.follow_ups)[number] | null>((a, f) => (!a || f.at > a.at ? f : a), null)
     if (last && (last.risk === 'high' || last.risk === 'critical')) add('risk', `${p.employee_name} is at ${last.risk} risk of leaving`, href, today)
