@@ -35,6 +35,7 @@ begin
   begin
     insert into public.client_files (client_id, kind, path, name, content_type) values (cl, 'agreement', cl || '/a', 'a.pdf', 'application/pdf');
     insert into public.client_files (client_id, kind, path, name, content_type) values (cl, 'logo', cl || '/l', 'l.png', 'image/png');
+    insert into storage.objects (bucket_id, name) values ('client-files', cl || '/a'), ('client-files', cl || '/l');
   exception when others then failed := failed || ('HR cannot upload: ' || sqlerrm); end;
   select count(*) into n from public.costs;
   begin
@@ -47,6 +48,8 @@ begin
   set local role authenticated;
   select count(*) into n from public.client_files where client_id = cl;
   if n <> 1 then failed := failed || ('recruiter should see only the logo, saw ' || n); end if;
+  select count(*) into n from storage.objects where bucket_id = 'client-files';
+  if n <> 1 then failed := failed || ('recruiter should open only the logo file, can open ' || n); end if;
   select count(*) into n from public.recruiter_activity(null, null);
   if n <> 0 then failed := failed || 'a recruiter sees recruiter activity'::text; end if;
   select id into pid from public.placements where client_id = cl and recruiter_id = ra limit 1;

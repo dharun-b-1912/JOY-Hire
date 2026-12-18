@@ -68,7 +68,7 @@ create policy client_files_insert on public.client_files for insert to authentic
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('client-files', 'client-files', false, 10485760, array['application/pdf', 'image/jpeg', 'image/png']);
 create policy client_files_read on storage.objects for select to authenticated using (
-  bucket_id = 'client-files' and exists (select 1 from public.client_files f where f.path = name));
+  bucket_id = 'client-files' and exists (select 1 from public.client_files f where f.path = objects.name));
 create policy client_files_add on storage.objects for insert to authenticated with check (
   bucket_id = 'client-files' and (select private.my_role()) in ('super_admin', 'hr_manager'));
 
