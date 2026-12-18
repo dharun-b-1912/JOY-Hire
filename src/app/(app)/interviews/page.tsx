@@ -25,7 +25,7 @@ export default async function InterviewsPage() {
   const now = Date.now()
   const upcoming = interviews.data.filter((i) => !i.result && Date.parse(i.at) >= now)
   const past = interviews.data.filter((i) => i.result || Date.parse(i.at) < now).reverse()
-  const active = applications.data.filter((a) => !(a.stage in outcomes))
+  const active = applications.data.filter((a) => a.stage !== 'joined' && !(a.stage in outcomes))
 
   const list = (title: string, rows: Interview[], empty: string) => (
     <section className="space-y-2">
