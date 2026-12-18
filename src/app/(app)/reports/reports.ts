@@ -4,6 +4,7 @@ import { clientRetention, documentCounts, monthlySummary, profitByMonth, stageCo
 import { today } from '@/lib/form'
 import type { createClient } from '@/lib/supabase/server'
 import { stageLabels } from '@/lib/stages'
+import { issues } from '../follow-ups/labels'
 import { statusLabels } from '../placements/labels'
 
 type Db = Awaited<ReturnType<typeof createClient>>
@@ -49,15 +50,15 @@ export const reports: Record<string, { label: string; about: string; roles: AppR
   'follow-ups': {
     label: 'Follow-ups', about: 'Every follow-up logged, by date.', roles: people,
     run: async (db, f) => {
-      const rows = await all<{ at: string; day: number; channel: string; outcome: string; risk: string; remarks: string | null; placements: Who }>((a, b) => {
-        let q = db.from('follow_ups').select('at, day, channel, outcome, risk, remarks, placements!inner(code, employee_name, client_id, clients(name))')
+      const rows = await all<{ at: string; day: number; channel: string; outcome: string; risk: string; remarks: string | null; issues: string[]; next_date: string | null; placements: Who }>((a, b) => {
+        let q = db.from('follow_ups').select('at, day, channel, outcome, risk, remarks, issues, next_date, placements!inner(code, employee_name, client_id, clients(name))')
         if (f.client) q = q.eq('placements.client_id', f.client)
         return q.order('at').order('id').range(a, b)
       })
       return {
-        header: ['Date', 'Code', 'Employee', 'Client', 'Day', 'Channel', 'Outcome', 'Risk', 'Remarks'],
+        header: ['Date', 'Code', 'Employee', 'Client', 'Day', 'Channel', 'Outcome', 'Risk', 'Problems', 'Call again on', 'Remarks'],
         rows: rows.filter((r) => within(india(r.at), f))
-          .map((r) => [india(r.at), r.placements.code, r.placements.employee_name, r.placements.clients?.name, r.day, r.channel, r.outcome, r.risk, r.remarks]),
+          .map((r) => [india(r.at), r.placements.code, r.placements.employee_name, r.placements.clients?.name, r.day, r.channel, r.outcome, r.risk, r.issues.map((i) => issues[i] ?? i).join(', '), r.next_date, r.remarks]),
       }
     },
   },

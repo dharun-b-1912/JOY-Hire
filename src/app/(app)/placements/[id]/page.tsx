@@ -7,7 +7,7 @@ import { retentionState } from '@/lib/retention'
 import { inr } from '@/lib/money'
 import { createClient } from '@/lib/supabase/server'
 import { confirmCompletion, decideJoining } from '../actions'
-import { channels, outcomes, risks } from '../../follow-ups/labels'
+import { channels, issues, outcomes, risks } from '../../follow-ups/labels'
 import { statusLabels } from '../labels'
 import { markResponseHandled } from '../../portal/actions'
 import { answerLabels } from '../../portal/labels'
@@ -32,7 +32,7 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
     db.from('placement_fees').select('annual_ctc, fee_percent, fee, agreement_version').eq('placement_id', id).maybeSingle<Fees>(),
     db.from('placement_evidence').select('id, at').eq('placement_id', id).order('at').returns<{ id: string; at: string }[]>(),
     db.from('placement_exits').select('id, last_working_date, reason, status, decision_remarks').eq('placement_id', id).returns<Exit[]>(),
-    db.from('follow_ups').select('id, day, channel, outcome, risk, remarks, at').eq('placement_id', id).order('at', { ascending: false }).returns<{ id: string; day: number; channel: string; outcome: string; risk: string; remarks: string | null; at: string }[]>(),
+    db.from('follow_ups').select('id, day, channel, outcome, risk, remarks, at, issues, next_date').eq('placement_id', id).order('at', { ascending: false }).returns<{ id: string; day: number; channel: string; outcome: string; risk: string; remarks: string | null; at: string; issues: string[]; next_date: string | null }[]>(),
     db.from('client_responses').select('id, kind, event_date, remarks, at, handled_at').eq('placement_id', id).order('at', { ascending: false }).returns<{ id: string; kind: string; event_date: string | null; remarks: string | null; at: string; handled_at: string | null }[]>(),
   ])
   if (exits.error) throw new Error(exits.error.message)
@@ -96,7 +96,7 @@ export default async function PlacementPage({ params }: { params: Promise<{ id: 
           <ul className="space-y-2">
             {followUps.data!.map((u) => (
               <li key={u.id} className={`${card} !p-3 text-xs text-muted-foreground`}>
-                {new Date(u.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · Day {u.day} · {channels[u.channel]} · {outcomes[u.outcome]} · {risks[u.risk]} risk{u.remarks ? ` · ${u.remarks}` : ''}
+                {new Date(u.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · Day {u.day} · {channels[u.channel]} · {outcomes[u.outcome]} · {risks[u.risk]} risk{u.issues.length ? ` · ${u.issues.map((i) => issues[i]).join(', ')}` : ''}{u.next_date ? ` · call again ${u.next_date}` : ''}{u.remarks ? ` · ${u.remarks}` : ''}
               </li>
             ))}
           </ul>
