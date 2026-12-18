@@ -15,6 +15,8 @@ export async function loadReminders(role: AppRole): Promise<Reminder[]> {
   }
   if (role === 'accounts') return remindersFor({ placements: [], exits: [], cases: [], kyc: [], invoices, responses: [] }, today())
   const approvals = role !== 'recruiter'
+  const defaults = await db.from('app_defaults').select('follow_up_days').single()
+  if (defaults.error) throw new Error(defaults.error.message)
   const [placements, exits, cases, kyc] = await Promise.all([
     db.from('placements').select('id, employee_name, status, joining_date, end_date, follow_ups(day, outcome, risk, at)')
       .in('status', approvals ? ['live', 'pending_approval'] : ['live']).returns<ReminderInput['placements']>(),
@@ -29,6 +31,7 @@ export async function loadReminders(role: AppRole): Promise<Reminder[]> {
   if (answers.error) throw new Error(answers.error.message)
   return remindersFor({
     invoices,
+    callDays: defaults.data.follow_up_days,
     responses: answers.data!.map((a) => ({ placement_id: a.placement_id, day: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(a.at)), name: a.placements.employee_name })),
     placements: placements.data!,
     exits: exits?.data ?? [],

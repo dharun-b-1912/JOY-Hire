@@ -34,6 +34,7 @@ export const nav: { section: string; items: { label: string; href: string; roles
     { label: 'Invoices & collections', href: '/invoices', roles: money },
   ] },
   { section: 'Management', items: [
+    { label: 'Activity', href: '/activity', roles: leads },
     { label: 'Recruiter performance', href: '/recruiter-performance', roles: leads },
     { label: 'Reports', href: '/reports', roles: [...leads, 'accounts'] },
     { label: 'Notifications', href: '/notifications', roles: staff },

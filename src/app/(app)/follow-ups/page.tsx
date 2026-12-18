@@ -23,10 +23,13 @@ export default async function FollowUpsPage() {
     .select('id, employee_name, joining_date, end_date, clients(name), candidates(mobile), follow_ups(day, outcome, risk, at)')
     .eq('status', 'live').order('at', { referencedTable: 'follow_ups' }).returns<Row[]>()
   if (error) throw new Error(error.message)
+  const defaults = await db.from('app_defaults').select('follow_up_days').single()
+  if (defaults.error) throw new Error(defaults.error.message)
+  const callDays: number[] = defaults.data.follow_up_days
   const now = today()
   const week = new Date(Date.parse(now) + 7 * 86_400_000).toISOString().slice(0, 10)
   const rows = data
-    .map((p) => ({ ...p, due: nextDue(p, p.follow_ups.filter((f) => f.outcome !== 'no_answer').map((f) => f.day), now), last: p.follow_ups.at(-1) }))
+    .map((p) => ({ ...p, due: nextDue(p, p.follow_ups.filter((f) => f.outcome !== 'no_answer').map((f) => f.day), now, callDays), last: p.follow_ups.at(-1) }))
     .filter((p) => p.due && p.due.date <= week)
     .sort((a, b) => riskOrder.indexOf(b.last?.risk ?? 'low') - riskOrder.indexOf(a.last?.risk ?? 'low') || a.due!.date.localeCompare(b.due!.date))
   const groups = [

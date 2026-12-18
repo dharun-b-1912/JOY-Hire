@@ -24,11 +24,12 @@ export default async function ClientPage({ params, searchParams }: {
   const tab = tabs.includes(asked) ? asked : 'details'
 
   const db = await createClient()
-  const [client, branches, contacts, agreements] = await Promise.all([
+  const [client, branches, contacts, agreements, house] = await Promise.all([
     db.from('clients').select('*').eq('id', id).maybeSingle(),
     db.from('client_branches').select('id, name, address').eq('client_id', id).order('name'),
     db.from('client_contacts').select('id, kind, name, phone, email').eq('client_id', id).order('name'),
     db.from('client_agreements').select('*, agreement_overrides(scope, match, fee_percent, retention_days)').eq('client_id', id).order('version', { ascending: false }),
+    db.from('app_defaults').select('fee_percent, retention_days').maybeSingle(),
   ])
   if (!client.data) notFound()
   const branchName = (v: string) => branches.data?.find((b) => b.id === v)?.name ?? v
@@ -112,8 +113,8 @@ export default async function ClientPage({ params, searchParams }: {
                 branches={branches.data ?? []}
                 defaults={{
                   effective_from: today(),
-                  fee_percent: String(Number(latest?.fee_percent ?? 8.33)),
-                  retention_days: String(latest?.retention_days ?? 90),
+                  fee_percent: String(Number(latest?.fee_percent ?? house.data?.fee_percent ?? 8.33)),
+                  retention_days: String(latest?.retention_days ?? house.data?.retention_days ?? 90),
                   replacement_policy: latest?.replacement_policy ?? '',
                   replacement_deadline_days: String(latest?.replacement_deadline_days ?? ''),
                   credit_days: String(latest?.credit_days ?? ''),

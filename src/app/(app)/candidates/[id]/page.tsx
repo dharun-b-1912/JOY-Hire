@@ -6,6 +6,7 @@ import { card } from '@/lib/form'
 import { createClient } from '@/lib/supabase/server'
 import { saveCandidate } from '../actions'
 import { CandidateFields } from '../fields'
+import { History } from './history'
 import { KycSection } from './kyc/section'
 
 export default async function CandidatePage({ params }: { params: Promise<{ id: string }> }) {
@@ -54,6 +55,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           </ul>
         </section>
       )}
+      <History candidate={id} mobile={c.mobile} />
       <KycSection candidate={id} consented={!!c.consent_at} role={me.role} />
     </div>
   )
